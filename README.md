@@ -20,6 +20,7 @@ Aplicacion interna (intranet LAN) para consultar repuestos de una casa de repues
 
 ```
 app/Http/Controllers/   Controladores (consulta y login admin)
+config/import.php       Contrato/config de ingesta (sin credenciales)
 database/migrations/    Migraciones (users/cache/jobs + repuestos + FTS5)
 public/css/app.css      Estilos CSS 2.1 propios (sin CDN)
 resources/views/        Vistas Blade (HTML 4.01 Transitional)
@@ -92,6 +93,26 @@ Resumen operativo (ver detalle en `CONTEXTO.md`):
 - En `.env` del servidor: `APP_ENV=production`, `APP_DEBUG=false`, `APP_URL=http://192.168.1.250:8080`, `SESSION_SECURE_COOKIE=false`, `SESSION_DRIVER=file`.
 - Sin Docker, sin Node, sin servicios pesados.
 
+## Ingesta / actualizacion de precios (alcance futuro, contrato)
+
+Objetivo de producto (para guiar el diseno): construir un scraper/integracion para `https://lacasadelpaliers.com.ar/` que, usando credenciales provistas por el dueno **pero nunca incluidas en codigo, logs, commits ni reportes**, inicie sesion y descargue el catalogo en CSV/XLSX para actualizar precios.
+
+- **Esta etapa (T1) no implementa el scraper ni prueba credenciales reales.** Solo deja preparado el contrato/configuracion y separa el scaffold web de la futura ingesta.
+- **Fuente de ejemplo:** `La Casa Del Paliers.xlsx` (en la raiz del repo, solo lectura). Columnas detectadas en la cabecera (fila 1):
+  - `#` (indice interno del proveedor, no persistir como clave)
+  - `Codigo` -> `codigo_articulo`
+  - `Linea` -> `descripcion` (nombre/linea del articulo en este export)
+  - `Marca Vehiculo` -> dato de aplicacion (no mapeado aun al esquema actual)
+  - `Modelo Vehiculo` -> dato de aplicacion (no mapeado aun)
+  - `Marca Producto` -> candidato a `proveedor`/marca (ver decisiones abiertas)
+  - `Est.` -> estado/disponibilidad (no mapeado aun)
+  - `Precio de Lista` -> `precio_costo` (precio fuente; el precio publico se calcula segun CONTEXTO §4)
+  - `Stock` -> stock (no mapeado aun)
+- **Mapeo minimo propuesto (upsert):** clave compuesta `(proveedor, codigo_articulo)` (ya implementada como UNIQUE). Para este proveedor: `proveedor = "La Casa del Palier"` (constante de importacion), `codigo_articulo = Codigo`, `descripcion = Linea`, `precio_costo = Precio de Lista` (normalizando coma/punto), `rubro`/`ubicacion` se preservan si ya existen (upsert no destructivo).
+- **Contrato de config:** `config/import.php` lee credenciales/parametros solo desde variables de entorno (`LCP_*`). `.env.example` documenta las claves; los valores reales se cargan solo en el entorno del servidor/operador, fuera de git.
+- **Flujo previsto (futuro):** job/comando artisan (ej. `php artisan import:lcp`) ejecutado desde una PC con Internet (nodo extractor) que (1) autentica contra el sitio con credenciales de entorno, (2) descarga CSV/XLSX a `storage/app/import/` (fuera de git), (3) normaliza encoding a UTF-8, (4) mapea columnas y hace upsert por `(proveedor, codigo_articulo)` actualizando precios sin borrar `ubicacion`, (5) registra resumen (altas/actualizados/omitidos) sin volcar credenciales ni datos sensibles al log. La base SQLite resultante se copia al servidor LAN.
+- **Decisiones abiertas:** (a) confirmar si `Marca Producto` o el nombre fijo del proveedor va en `proveedor`; (b) si `Marca Vehiculo`/`Modelo Vehiculo`/`Stock`/`Est.` se agregan como columnas o tabla de aplicacion; (c) definir formato exacto de descarga (CSV vs XLSX) y selector/endpoint autenticado real; (d) regla de margen/IVA por rubro (CONTEXTO §4) y donde se configura; (e) politica de borrado (los ausentes del archivo se marcan inactivos o se conservan).
+
 ## Cumplimiento (CONTEXTO.md)
 
 - **HTML 4.01 Transitional**: doctype y maquetacion con `<table>` en las vistas Blade.
@@ -100,3 +121,4 @@ Resumen operativo (ver detalle en `CONTEXTO.md`):
 - **Sin CDN / sin JS**: sin assets externos; formularios GET/POST clasicos.
 - **Seguridad**: consultas con Query Builder (`DB`/Eloquent) y parametros enlazados; `@csrf` en todos los POST; escape `{{ }}` en vistas (prohibido `{!! !!}` con datos externos); validacion de entrada en login.
 - **Encoding**: vistas servidas como UTF-8 (`meta http-equiv Content-Type`); para nginx agregar `charset utf-8;`.
+- **Credenciales**: ninguna credencial de terceros se guarda en codigo ni en git; solo variables de entorno documentadas en `.env.example`.
