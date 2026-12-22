@@ -7,12 +7,14 @@ use Illuminate\Console\Command;
 
 class ImportLcpXlsx extends Command
 {
-    protected $signature = 'import:lcp
+    protected $signature = 'import:lcp-xlsx
         {--file= : Ruta al archivo XLSX (por defecto: LCP_XLSX_PATH o "La Casa Del Paliers.xlsx" en la raiz del proyecto)}
         {--proveedor= : Nombre de proveedor a usar en la clave de negocio}
         {--dry-run : Valida y calcula cambios sin escribir en la base}';
 
     protected $description = 'Importa el catalogo local XLSX de La Casa del Palier a la tabla repuestos (upsert idempotente).';
+
+    protected $aliases = ['import:lcp'];
 
     public function handle(LcpXlsxImportService $service): int
     {
