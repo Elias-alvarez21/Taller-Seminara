@@ -15,6 +15,15 @@ class RepuestoController extends Controller
         $lineaSeleccionada = trim((string) $request->query('linea', ''));
         $lineaAbierta = trim((string) $request->query('linea_abierta', ''));
         $verTodo = $request->query('ver_todo') === '1';
+        if ($q !== '' && ($producto !== '' || $lineaSeleccionada !== '') && !$request->has('q')) {
+            // Clicking sidebar brand or line when search is active clears q.
+            $q = '';
+        }
+        if ($q !== '') {
+            $producto = '';
+            $lineaSeleccionada = '';
+            $lineaAbierta = '';
+        }
         $prefixes = $this->allowedPrefixes();
         $applyPrefixFilter = !$verTodo && count($prefixes) > 0;
         $prefixWhere = $this->prefixWhereClause($prefixes);

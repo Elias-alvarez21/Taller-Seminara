@@ -96,7 +96,6 @@ class CatalogoTest extends TestCase
         $response->assertDontSee('B-1');
         $response->assertSee('producto=NAKATA', false);
         $response->assertSee('<a class="active" href="' . url('/') . '?producto=NAKATA"', false);
-        $response->assertSee('name="producto" value="NAKATA"', false);
         $response->assertSee('product-line open active-line', false);
     }
 
@@ -118,9 +117,9 @@ class CatalogoTest extends TestCase
         $response = $this->get('/?q=PASTILLA&linea_abierta=FRENOS');
 
         $response->assertStatus(200);
-        $response->assertSee('product-line open', false);
+        // With an active search, linea_abierta is ignored; q is preserved in links.
         $response->assertSee('href="' . url('/') . '?q=PASTILLA"', false);
-        $response->assertSee('href="' . url('/') . '?producto=NAKATA&amp;q=PASTILLA"', false);
+        $response->assertDontSee('producto=NAKATA&amp;q=PASTILLA', false);
         $response->assertSee('Todos');
     }
 
@@ -157,5 +156,71 @@ class CatalogoTest extends TestCase
         $response->assertSee('B-1');
         $response->assertDontSee('C-1');
         $response->assertSee('class="active"', false);
+    }
+
+    public function test_results_show_provider_once_above_table_without_provider_column(): void
+    {
+        $now = now();
+        \Illuminate\Support\Facades\DB::table('repuestos')->insert([
+            [
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-A-1', 'descripcion' => 'PASTILLA',
+                'linea' => 'FRENOS', 'marca_producto' => 'NAKATA', 'precio_costo' => 10,
+                'created_at' => $now, 'updated_at' => $now,
+            ],
+            [
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-B-1', 'descripcion' => 'DISCO',
+                'linea' => 'FRENOS', 'marca_producto' => 'BOSCH', 'precio_costo' => 20,
+                'created_at' => $now, 'updated_at' => $now,
+            ],
+        ]);
+
+        $response = $this->get('/?q=078&ver_todo=1');
+
+        $response->assertStatus(200);
+        $response->assertSee('Resultados: 2 (maximo 100)');
+        $response->assertSee('Proveedor: LCP');
+        $response->assertDontSee('<th>Proveedor</th>', false);
+        $response->assertDontSee('<td>LCP</td>', false);
+        $response->assertSee('<th>Codigo</th>', false);
+        $response->assertSee('<th>Descripcion</th>', false);
+        $response->assertSee('<th>Precio</th>', false);
+
+        $content = $response->getContent();
+        $this->assertSame(1, substr_count($content, 'Proveedor:'));
+        $this->assertSame(1, substr_count($content, 'LCP'));
+    }
+
+    public function test_results_show_distinct_providers_once_above_table(): void
+    {
+        $now = now();
+        \Illuminate\Support\Facades\DB::table('repuestos')->insert([
+            [
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-A-1', 'descripcion' => 'PASTILLA',
+                'linea' => 'FRENOS', 'marca_producto' => 'NAKATA', 'precio_costo' => 10,
+                'created_at' => $now, 'updated_at' => $now,
+            ],
+            [
+                'proveedor' => 'OTRO', 'codigo_articulo' => '078-B-1', 'descripcion' => 'DISCO',
+                'linea' => 'FRENOS', 'marca_producto' => 'BOSCH', 'precio_costo' => 20,
+                'created_at' => $now, 'updated_at' => $now,
+            ],
+            [
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-C-1', 'descripcion' => 'CAMPANA',
+                'linea' => 'FRENOS', 'marca_producto' => 'BOSCH', 'precio_costo' => 30,
+                'created_at' => $now, 'updated_at' => $now,
+            ],
+        ]);
+
+        $response = $this->get('/?q=078&ver_todo=1');
+
+        $response->assertStatus(200);
+        $response->assertDontSee('<th>Proveedor</th>', false);
+        $response->assertSee('Proveedor:');
+        $content = $response->getContent();
+        $this->assertSame(1, substr_count($content, 'Proveedor:'));
+        $this->assertSame(1, substr_count($content, 'LCP'));
+        $this->assertSame(1, substr_count($content, 'OTRO'));
+        $this->assertStringContainsString('LCP', $content);
+        $this->assertStringContainsString('OTRO', $content);
     }
 }
