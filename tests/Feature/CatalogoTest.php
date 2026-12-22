@@ -13,12 +13,12 @@ class CatalogoTest extends TestCase
     {
         \Illuminate\Support\Facades\DB::table('repuestos')->insert([
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'G-1', 'descripcion' => 'GUIA',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-G-1', 'descripcion' => 'GUIA',
                 'linea' => 'GUIAS', 'marca_producto' => 'MARCA A', 'precio_costo' => 10,
                 'created_at' => now(), 'updated_at' => now(),
             ],
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'G-2', 'descripcion' => 'GUIA',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-G-2', 'descripcion' => 'GUIA',
                 'linea' => 'GUIAS', 'marca_producto' => 'MARCA B', 'precio_costo' => 10,
                 'created_at' => now(), 'updated_at' => now(),
             ],
@@ -29,7 +29,6 @@ class CatalogoTest extends TestCase
         $response->assertStatus(200);
         $response->assertSee('Consulta de repuestos');
         $response->assertSee('name="q"', false);
-        $response->assertSee('Ingrese un termino de busqueda', false);
         $response->assertSee('Producto');
         $response->assertSee('Todos');
         $response->assertSee('class="sidebar"', false);
@@ -39,6 +38,8 @@ class CatalogoTest extends TestCase
         $response->assertSee('<a class="active"', false);
         $response->assertSee('product-line closed', false);
         $response->assertDontSee('<ul>', false);
+        $response->assertSee('078-G-1');
+        $response->assertSee('078-G-2');
     }
 
     public function test_home_search_returns_matching_repuesto(): void
@@ -56,7 +57,7 @@ class CatalogoTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $response = $this->get('/?q=HORQUILLA');
+        $response = $this->get('/?q=HORQUILLA&ver_todo=1');
 
         $response->assertStatus(200);
         $response->assertSee('009-NC06002');
@@ -77,12 +78,12 @@ class CatalogoTest extends TestCase
         $now = now();
         \Illuminate\Support\Facades\DB::table('repuestos')->insert([
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'A-1', 'descripcion' => 'PASTILLA',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-A-1', 'descripcion' => 'PASTILLA',
                 'linea' => 'FRENOS', 'marca_producto' => 'NAKATA', 'precio_costo' => 10,
                 'created_at' => $now, 'updated_at' => $now,
             ],
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'B-1', 'descripcion' => 'PASTILLA',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-B-1', 'descripcion' => 'PASTILLA',
                 'linea' => 'FRENOS', 'marca_producto' => 'BOSCH', 'precio_costo' => 20,
                 'created_at' => $now, 'updated_at' => $now,
             ],
@@ -103,12 +104,12 @@ class CatalogoTest extends TestCase
     {
         \Illuminate\Support\Facades\DB::table('repuestos')->insert([
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'A-1', 'descripcion' => 'PASTILLA',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-A-1', 'descripcion' => 'PASTILLA',
                 'linea' => 'FRENOS', 'marca_producto' => 'NAKATA', 'precio_costo' => 10,
                 'created_at' => now(), 'updated_at' => now(),
             ],
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'B-1', 'descripcion' => 'DISCO',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-B-1', 'descripcion' => 'DISCO',
                 'linea' => 'FRENOS', 'marca_producto' => 'BOSCH', 'precio_costo' => 20,
                 'created_at' => now(), 'updated_at' => now(),
             ],
@@ -128,17 +129,17 @@ class CatalogoTest extends TestCase
         $now = now();
         \Illuminate\Support\Facades\DB::table('repuestos')->insert([
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'A-1', 'descripcion' => 'PASTILLA',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-A-1', 'descripcion' => 'PASTILLA',
                 'linea' => 'FRENOS', 'marca_producto' => '-', 'precio_costo' => 10,
                 'created_at' => $now, 'updated_at' => $now,
             ],
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'B-1', 'descripcion' => 'DISCO',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-B-1', 'descripcion' => 'DISCO',
                 'linea' => 'FRENOS', 'marca_producto' => 'BOSCH', 'precio_costo' => 20,
                 'created_at' => $now, 'updated_at' => $now,
             ],
             [
-                'proveedor' => 'LCP', 'codigo_articulo' => 'C-1', 'descripcion' => 'AMORTIGUADOR',
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-C-1', 'descripcion' => 'AMORTIGUADOR',
                 'linea' => 'SUSPENSION', 'marca_producto' => 'MONROE', 'precio_costo' => 30,
                 'created_at' => $now, 'updated_at' => $now,
             ],

@@ -15,6 +15,9 @@
     @if($lineaSeleccionada !== '')
         <input type="hidden" name="linea" value="{{ $lineaSeleccionada }}">
     @endif
+    @if($verTodo)
+        <input type="hidden" name="ver_todo" value="1">
+    @endif
     <table class="form-table" cellpadding="4" cellspacing="0" border="0">
         <tr>
             <td class="label-cell"><label for="q">Buscar</label></td>
@@ -22,13 +25,20 @@
                 <input type="text" id="q" name="q" value="{{ $q }}" size="50" maxlength="100" class="input-text">
                 <input type="submit" value="Buscar" class="btn">
                 @if($q !== '')
-                    <a class="btn-link" href="{{ url('/') . ($producto !== '' ? '?' . http_build_query(array('producto' => $producto)) : '') }}">Limpiar</a>
+                    <a class="btn-link" href="{{ url('/') . ($producto !== '' || $verTodo ? '?' . http_build_query(array_filter(array('producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'ver_todo' => $verTodo ? '1' : null))) : '') }}">Limpiar</a>
                 @endif
             </td>
         </tr>
     </table>
 </form>
-    <p class="all-products"><a class="{{ $producto === '' ? 'active' : '' }}" href="{{ url('/') . ($q !== '' ? '?' . http_build_query(array('q' => $q)) : '') }}">Todos</a></p>
+    <p class="all-products">
+        <a class="{{ $producto === '' ? 'active' : '' }}" href="{{ url('/') . ($q !== '' || $verTodo ? '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'ver_todo' => $verTodo ? '1' : null))) : '') }}">Todos</a>
+        @if($verTodo)
+            | <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaAbierta !== '' ? $lineaAbierta : null))) }}">Ver catalogo del dueno</a>
+        @else
+            | <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaAbierta !== '' ? $lineaAbierta : null, 'ver_todo' => '1'))) }}">Ver todo el catalogo</a>
+        @endif
+    </p>
     @foreach($productosPorLinea as $linea => $productos)
         <?php $lineaActiva = $producto === '-' && $lineaSeleccionada === $linea; ?>
         @foreach($productos as $item)
@@ -37,14 +47,14 @@
             @endif
         @endforeach
         <?php $lineaExpandida = $lineaActiva || $lineaAbierta === $linea; ?>
-        <?php $toggleParams = array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaExpandida ? null : $linea)); ?>
+        <?php $toggleParams = array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaExpandida ? null : $linea, 'ver_todo' => $verTodo ? '1' : null)); ?>
         <div class="product-line {{ $lineaExpandida ? 'open' : 'closed' }}{{ $lineaActiva ? ' active-line' : '' }}">
             <a class="line-toggle{{ $lineaActiva ? ' active' : '' }}" href="{{ url('/') . '?' . http_build_query($toggleParams) }}"><span class="line-arrow">{{ $lineaExpandida ? 'v' : '>' }}</span>{{ $linea }}</a>
             @if($lineaExpandida)
             <ul>
                 @foreach($productos as $item)
                     <?php $esMostrarTodos = $item->marca_producto === '-'; ?>
-                    <li><a class="{{ $esMostrarTodos ? ($producto === '-' && $lineaSeleccionada === $linea ? 'active' : '') : ($producto === $item->marca_producto ? 'active' : '') }}" href="{{ url('/') . '?' . http_build_query(array_filter(array('producto' => $item->marca_producto, 'linea' => $esMostrarTodos ? $linea : null, 'linea_abierta' => $esMostrarTodos ? $linea : null, 'q' => $q !== '' ? $q : null))) }}">{{ $esMostrarTodos ? 'Mostrar todos' : $item->marca_producto }}</a></li>
+                    <li><a class="{{ $esMostrarTodos ? ($producto === '-' && $lineaSeleccionada === $linea ? 'active' : '') : ($producto === $item->marca_producto ? 'active' : '') }}" href="{{ url('/') . '?' . http_build_query(array_filter(array('producto' => $item->marca_producto, 'linea' => $esMostrarTodos ? $linea : null, 'linea_abierta' => $esMostrarTodos ? $linea : null, 'q' => $q !== '' ? $q : null, 'ver_todo' => $verTodo ? '1' : null))) }}">{{ $esMostrarTodos ? 'Mostrar todos' : $item->marca_producto }}</a></li>
                 @endforeach
             </ul>
             @endif
@@ -55,8 +65,13 @@
 <td class="catalog-main">
 <h2>Consulta de repuestos</h2>
 <p class="note">Ingrese un codigo, descripcion, proveedor o rubro y presione Buscar.</p>
+@if(!$verTodo)
+    <p class="note">Mostrando catalogo del dueno. <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaAbierta !== '' ? $lineaAbierta : null, 'ver_todo' => '1'))) }}">Ver todo el catalogo</a></p>
+@else
+    <p class="note">Mostrando todo el catalogo. <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaAbierta !== '' ? $lineaAbierta : null))) }}">Ver catalogo del dueno</a></p>
+@endif
 
-@if($q === '' && $producto === '')
+@if(!$showResults)
     <p class="empty">Ingrese un termino de busqueda para ver resultados.</p>
 @elseif(count($repuestos) === 0)
     <p class="empty">No se encontraron repuestos para la busqueda seleccionada.</p>
