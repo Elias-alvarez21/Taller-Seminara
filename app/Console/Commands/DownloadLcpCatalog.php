@@ -8,8 +8,8 @@ use Throwable;
 
 class DownloadLcpCatalog extends Command
 {
-    protected $signature = 'lcp:download {--output= : Archivo destino (CSV/XLSX)} {--dry-run : Descarga y valida sin guardar}';
-    protected $description = 'Descarga y valida el catálogo remoto configurado de La Casa del Palier.';
+    protected $signature = 'lcp:download {--output= : Archivo destino XLSX} {--dry-run : Descarga y valida sin guardar}';
+    protected $description = 'Descarga el catálogo JSON de La Casa del Palier y genera el XLSX para el importador.';
 
     public function handle(LcpCatalogDownloader $downloader): int
     {
