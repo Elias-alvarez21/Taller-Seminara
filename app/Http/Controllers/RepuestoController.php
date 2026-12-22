@@ -11,25 +11,60 @@ class RepuestoController extends Controller
     public function index(Request $request): View
     {
         $q = trim((string) $request->query('q', ''));
+        $producto = trim((string) $request->query('producto', ''));
+        $lineaSeleccionada = trim((string) $request->query('linea', ''));
+        $lineaAbierta = trim((string) $request->query('linea_abierta', ''));
+        $productosPorLinea = DB::table('repuestos')
+            ->select('linea', 'marca_producto')
+            ->whereNotNull('marca_producto')
+            ->where('marca_producto', '<>', '')
+            ->distinct()
+            ->orderBy('linea')
+            ->orderBy('marca_producto')
+            ->get()
+            ->groupBy(function ($row) {
+                return $row->linea !== null && $row->linea !== '' ? $row->linea : 'Sin linea';
+            });
         $repuestos = array();
 
-        if ($q !== '') {
+        if ($q !== '' || $producto !== '') {
+            $bindings = array();
+            $where = array();
+            if ($q !== '') {
             $match = $this->buildFtsMatch($q);
             if ($match !== '') {
+                    $where[] = 'repuestos_fts MATCH ?';
+                    $bindings[] = $match;
+                }
+            }
+            if ($producto !== '-' && $producto !== '') {
+                $where[] = 'r.marca_producto = ?';
+                $bindings[] = $producto;
+            }
+            if ($producto === '-' && $lineaSeleccionada !== '') {
+                $where[] = 'r.linea = ?';
+                $bindings[] = $lineaSeleccionada;
+            }
+            if (count($where) > 0) {
+                $from = $q !== ''
+                    ? 'FROM repuestos_fts INNER JOIN repuestos r ON r.id = repuestos_fts.rowid '
+                    : 'FROM repuestos r ';
                 $repuestos = DB::select(
                     'SELECT r.id, r.proveedor, r.codigo_articulo, r.descripcion, r.precio_costo, r.rubro, r.ubicacion '
-                    . 'FROM repuestos_fts '
-                    . 'INNER JOIN repuestos r ON r.id = repuestos_fts.rowid '
-                    . 'WHERE repuestos_fts MATCH ? '
-                    . 'ORDER BY rank '
-                    . 'LIMIT 100',
-                    array($match)
+                    . $from
+                    . 'WHERE ' . implode(' AND ', $where) . ' '
+                    . 'ORDER BY ' . ($q !== '' ? 'rank' : 'r.codigo_articulo') . ' LIMIT 100',
+                    $bindings
                 );
             }
         }
 
         return view('home', array(
             'q' => $q,
+            'producto' => $producto,
+            'lineaSeleccionada' => $lineaSeleccionada,
+            'lineaAbierta' => $lineaAbierta,
+            'productosPorLinea' => $productosPorLinea,
             'repuestos' => $repuestos,
         ));
     }
