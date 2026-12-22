@@ -12,6 +12,7 @@ Aplicacion interna (intranet LAN) para consultar repuestos de una casa de repues
 - Acceso administrativo protegido por autenticacion nativa de Laravel (sesion por cookie).
 - Esquema de base de datos para usuarios/sesiones/cache/jobs y tabla `repuestos` con indice FTS5 sincronizado por triggers.
 - Importacion local XLSX con `php artisan import:lcp`, incluyendo `--dry-run` para validar sin escribir.
+- Panel `/admin` para validar/descargar el catalogo remoto e importar XLSX, con historial local de ejecuciones.
 - Pruebas automatizadas de esquema/FTS5, busqueda y autenticacion.
 
 **Fuera de alcance actual:**
@@ -124,7 +125,9 @@ Notas:
 | GET | `/admin/login` | No (redirige a `/admin` si ya hay sesion) | Formulario de ingreso administrativo. |
 | POST | `/admin/login` | No | Valida credenciales e inicia sesion. |
 | POST | `/admin/logout` | Si (sesion activa) | Cierra sesion e invalida token CSRF. |
-| GET | `/admin` | Si (`auth`) | Panel administrativo base (placeholder). |
+| GET | `/admin` | Si (`auth`) | Panel e historial de ejecuciones LCP. |
+| POST | `/admin/lcp/download` | Si (`auth`, CSRF) | Validar (`mode=validate`) o descargar (`mode=download`) catalogo. |
+| POST | `/admin/lcp/import` | Si (`auth`, CSRF) | Cargar e importar XLSX (maximo 50 MiB). |
 
 ## Modelo de datos y busqueda
 
@@ -174,13 +177,13 @@ Mapeo implementado:
 
 Para este proveedor se usa `proveedor = "La Casa del Palier"` (constante configurable en `LCP_PROVEEDOR_NOMBRE`). La importacion validada contiene 26.199 filas de datos. Ejecutar `php artisan import:lcp`; agregar `--dry-run` para validar sin escribir. Detalle: [`docs/IMPORTACION_LCP.md`](docs/IMPORTACION_LCP.md).
 
-## Scraper autenticado (fase futura)
+## Descarga remota y panel LCP
 
-**Estado:** fase futura. La importacion local y el upsert ya estan implementados; no se implementa scraper remoto ni se prueban credenciales reales.
+El panel llama a `lcp:download` para validar/descargar el catalogo y a `import:lcp-xlsx` para importar el XLSX cargado. La descarga remota usa el contrato confirmado: `POST /api/auth/login` (`userName` y `password`), cookie `paliers.refresh` en un `CookieJar` en memoria, `POST /api/auth/refresh` y `GET /api/producto/GetWithLoadOptions` con Bearer; valida el JSON con `data` y los campos de negocio y genera localmente `storage/app/import/catalogo-lcp.xlsx` para el importador. `GET /api/producto/obtenerArchivoOfertas` es el volante PDF de ofertas, no el catalogo. Las credenciales solo se leen de `.env`. Vea [`docs/IMPORTACION_LCP.md`](docs/IMPORTACION_LCP.md) para el detalle del contrato.
 
 Flujo previsto (alto nivel):
 1. Un nodo extractor con Internet autentica contra el sitio del proveedor usando credenciales provistas por el dueno y cargadas solo por variables de entorno.
-2. Descarga el catalogo (CSV/XLSX) a una ruta local fuera de git (`storage/app/import/` o la definida por `LCP_DOWNLOAD_PATH`).
+2. Descarga el catalogo JSON y genera el XLSX en una ruta local fuera de git (`storage/app/import/` o la definida por `LCP_DOWNLOAD_PATH`).
 3. Normaliza encoding a UTF-8 y valida estructura/columnas.
 4. Entrega el archivo al importador local ya implementado, que ejecuta el upsert por `(proveedor, codigo_articulo)`.
 5. Copia la base SQLite actualizada al servidor LAN (flujo operativo a definir).
