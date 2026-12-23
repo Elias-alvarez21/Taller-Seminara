@@ -28,6 +28,14 @@ class RepuestoCatalogFilterTest extends TestCase
         ), $overrides));
     }
 
+    private function extractHref(string $content, string $pattern): string
+    {
+        $matched = preg_match($pattern, $content, $matches);
+        $this->assertSame(1, $matched, 'Expected link was not found in the rendered page.');
+
+        return html_entity_decode($matches[1], ENT_QUOTES);
+    }
+
     public function test_home_default_shows_only_owner_prefix_codes(): void
     {
         $this->insertRepuesto(array('codigo_articulo' => '078-180942', 'descripcion' => 'PERMITIDO'));
@@ -235,18 +243,26 @@ class RepuestoCatalogFilterTest extends TestCase
         $this->insertRepuesto(array('codigo_articulo' => '078-0001', 'marca_producto' => 'MARCA A', 'linea' => 'LINEA A', 'descripcion' => 'JUNTA'));
         $this->insertRepuesto(array('codigo_articulo' => '078-0002', 'marca_producto' => 'MARCA B', 'linea' => 'LINEA B', 'descripcion' => 'JUNTA'));
 
-        $response = $this->get('/?q=JUNTA&producto=MARCA+A&linea=LINEA+A&linea_abierta=LINEA+A&ver_todo=1');
+        $response = $this->get('/?q=JUNTA&ver_todo=1');
 
         $response->assertStatus(200);
         $content = $response->getContent();
-        // Sidebar line/brand links must NOT carry q, but MUST carry their own producto/linea and keep ver_todo.
+        // Opening a line from a search clears q and keeps the complete-catalog mode.
         $this->assertDoesNotMatchRegularExpression('/class="[^"]*line-toggle[^"]*"[^>]*href="[^"]*[?&]q=/', $content);
-        $this->assertMatchesRegularExpression('/class="[^"]*line-toggle[^"]*"[^>]*href="[^"]*linea_abierta=LINEA\+A[^"]*ver_todo=1[^"]*"/', $content);
-        $this->assertMatchesRegularExpression('/href="[^"]*producto=MARCA\+A[^"]*linea_abierta=LINEA\+A[^"]*ver_todo=1[^"]*"/', $content);
-        $this->assertMatchesRegularExpression('/href="[^"]*producto=MARCA\+B[^"]*linea_abierta=LINEA\+B[^"]*ver_todo=1[^"]*"/', $content);
+        $lineHref = $this->extractHref($content, '/class="line-toggle[^"]*" href="([^"]*linea_abierta=LINEA\+A[^"]*)"/');
+        $this->assertStringNotContainsString('q=', $lineHref);
+        $this->assertStringContainsString('ver_todo=1', $lineHref);
+        $expanded = $this->get($lineHref);
+        $expanded->assertStatus(200);
+        $expanded->assertSee('name="q" value=""', false);
+        $expandedContent = $expanded->getContent();
+        $this->assertStringContainsString('producto=MARCA+A', $expandedContent);
+        $this->assertStringContainsString('ver_todo=1', $expandedContent);
+        $lineBPage = $this->get('/?linea_abierta=LINEA+B&ver_todo=1');
+        $lineBPage->assertStatus(200);
+        $this->assertStringContainsString('producto=MARCA+B', $lineBPage->getContent());
         // "Todos" clears q and filters but keeps ver_todo.
-        $this->assertMatchesRegularExpression('/class="all-products"[\s\S]*?href="([^"]*)"[^>]*>\s*Todos\s*<\/a>/s', $content, $mTodos);
-        $todosHref = html_entity_decode($mTodos[1], ENT_QUOTES);
+        $todosHref = $this->extractHref($content, '/class="all-products"[\s\S]*?href="([^"]*)"[^>]*>\s*Todos\s*<\/a>/s');
         $this->assertStringNotContainsString('q=', $todosHref);
         $this->assertStringContainsString('ver_todo=1', $todosHref);
     }
@@ -256,13 +272,15 @@ class RepuestoCatalogFilterTest extends TestCase
         $this->insertRepuesto(array('codigo_articulo' => '078-0001', 'marca_producto' => 'MARCA A', 'linea' => 'LINEA A', 'descripcion' => 'JUNTA'));
         $this->insertRepuesto(array('codigo_articulo' => '078-0002', 'marca_producto' => 'MARCA B', 'linea' => 'LINEA B', 'descripcion' => 'OTRA'));
 
-        // Page rendered while searching "JUNTA"
+        // Open the line from the search page, then choose a brand from the expanded sidebar.
         $page = $this->get('/?q=JUNTA&ver_todo=1');
         $page->assertStatus(200);
-        $content = $page->getContent();
+        $lineHref = $this->extractHref($page->getContent(), '/class="line-toggle[^"]*" href="([^"]*linea_abierta=LINEA\+A[^"]*)"/');
+        $linePage = $this->get($lineHref);
+        $linePage->assertStatus(200);
+        $content = $linePage->getContent();
         // The brand link for MARCA A must NOT include q and MUST include producto=MARCA+A and ver_todo.
-        $this->assertMatchesRegularExpression('/href="([^"]*producto=MARCA\+A[^"]*)"/', $content, $m);
-        $brandHref = html_entity_decode($m[1], ENT_QUOTES);
+        $brandHref = $this->extractHref($content, '/href="([^"]*producto=MARCA\+A[^"]*)"/');
         $this->assertStringNotContainsString('q=', $brandHref);
         $this->assertStringContainsString('producto=MARCA+A', $brandHref);
         $this->assertStringContainsString('ver_todo=1', $brandHref);
@@ -273,6 +291,19 @@ class RepuestoCatalogFilterTest extends TestCase
         $result->assertSee('078-0001');
         $result->assertDontSee('078-0002');
         $result->assertSee('name="q" value=""', false);
+
+        // The same navigation keeps the owner-catalog mode when ver_todo is absent.
+        $ownerPage = $this->get('/?q=JUNTA');
+        $ownerLineHref = $this->extractHref($ownerPage->getContent(), '/class="line-toggle[^"]*" href="([^"]*linea_abierta=LINEA\+A[^"]*)"/');
+        $this->assertStringNotContainsString('ver_todo=1', $ownerLineHref);
+        $ownerLinePage = $this->get($ownerLineHref);
+        $ownerBrandHref = $this->extractHref($ownerLinePage->getContent(), '/href="([^"]*producto=MARCA\+A[^"]*)"/');
+        $this->assertStringNotContainsString('ver_todo=1', $ownerBrandHref);
+        $ownerResult = $this->get($ownerBrandHref);
+        $ownerResult->assertStatus(200);
+        $ownerResult->assertSee('078-0001');
+        $ownerResult->assertDontSee('078-0002');
+        $ownerResult->assertSee('name="q" value=""', false);
     }
 
     public function test_clicking_mostrar_todos_line_with_active_search_clears_q_and_filters_by_line(): void
@@ -281,12 +312,14 @@ class RepuestoCatalogFilterTest extends TestCase
         $this->insertRepuesto(array('codigo_articulo' => '078-0002', 'marca_producto' => 'BOSCH', 'linea' => 'FRENOS', 'descripcion' => 'JUNTA'));
         $this->insertRepuesto(array('codigo_articulo' => '078-0003', 'marca_producto' => 'MONROE', 'linea' => 'SUSPENSION', 'descripcion' => 'JUNTA'));
 
-        $page = $this->get('/?q=JUNTA&ver_todo=1&linea_abierta=FRENOS');
+        $page = $this->get('/?q=JUNTA&ver_todo=1');
         $page->assertStatus(200);
-        $content = $page->getContent();
+        $lineToggleHref = $this->extractHref($page->getContent(), '/class="line-toggle[^"]*" href="([^"]*linea_abierta=FRENOS[^"]*)"/');
+        $linePage = $this->get($lineToggleHref);
+        $linePage->assertStatus(200);
+        $content = $linePage->getContent();
         // "Mostrar todos" for FRENOS must carry producto=-&linea=FRENOS and no q.
-        $this->assertMatchesRegularExpression('/href="([^"]*producto=-(?:&|&amp;)linea=FRENOS[^"]*)"/', $content, $m);
-        $href = html_entity_decode($m[1], ENT_QUOTES);
+        $href = $this->extractHref($content, '/href="([^"]*producto=-(?:&|&amp;)linea=FRENOS[^"]*)"/');
         $this->assertStringNotContainsString('q=', $href);
         $this->assertStringContainsString('ver_todo=1', $href);
 
@@ -306,12 +339,16 @@ class RepuestoCatalogFilterTest extends TestCase
 
         $response->assertStatus(200);
         $content = $response->getContent();
-        $this->assertMatchesRegularExpression('/class="all-products"[\s\S]*?href="([^"]*)"[^>]*>\s*Todos\s*<\/a>/s', $content, $m);
-        $href = html_entity_decode($m[1], ENT_QUOTES);
+        $href = $this->extractHref($content, '/class="all-products"[\s\S]*?href="([^"]*)"[^>]*>\s*Todos\s*<\/a>/s');
         $this->assertStringNotContainsString('q=', $href);
         $this->assertStringNotContainsString('producto=', $href);
         $this->assertStringNotContainsString('linea=', $href);
         $this->assertStringContainsString('ver_todo=1', $href);
+
+        $result = $this->get($href);
+        $result->assertStatus(200);
+        $result->assertSee('078-0001');
+        $result->assertSee('name="q" value=""', false);
     }
 
     public function test_search_url_with_producto_still_ignores_producto_defense_s6(): void

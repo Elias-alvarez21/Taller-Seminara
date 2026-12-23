@@ -45,7 +45,7 @@ class RepuestoController extends Controller
             });
         $repuestos = array();
 
-        $showResults = $q !== '' || $producto !== '' || $applyPrefixFilter;
+        $showResults = $q !== '' || $producto !== '' || $applyPrefixFilter || $verTodo;
         if ($showResults) {
             $bindings = array();
             $where = array();
@@ -69,6 +69,9 @@ class RepuestoController extends Controller
             if ($applyPrefixFilter) {
                 $where[] = $prefixWhere['sql_prefixed'];
                 $bindings = array_merge($bindings, $prefixWhere['bindings']);
+            }
+            if ($verTodo && count($where) === 0) {
+                $where[] = '1 = 1';
             }
             if (count($where) > 0) {
                 $from = $useFtsJoin
