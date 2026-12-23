@@ -91,6 +91,41 @@ td.catalog-main {
     vertical-align: top;
 }
 
+.catalog-heading {
+    display: table;
+    width: 100%;
+    margin: 0 0 10px 0;
+}
+
+.catalog-heading h2 {
+    display: table-cell;
+    margin: 0;
+    vertical-align: middle;
+}
+
+.catalog-switch {
+    display: table-cell;
+    text-align: right;
+    vertical-align: middle;
+}
+
+.catalog-switch a {
+    display: inline-block;
+    margin-left: 6px;
+    padding: 6px 9px;
+    border: 1px solid #1f4e79;
+    color: #1f4e79;
+    text-decoration: none;
+    font-size: 13px;
+    white-space: nowrap;
+}
+
+.catalog-switch a.active {
+    background-color: #1f4e79;
+    color: #ffffff;
+    font-weight: bold;
+}
+
 .product-menu {
     margin: 0;
     padding: 10px;
@@ -188,6 +223,24 @@ p.result-count {
     margin: 10px 0 6px 0;
     font-size: 12px;
     color: #333333;
+}
+
+@media screen and (max-width: 700px) {
+    .catalog-heading,
+    .catalog-heading h2,
+    .catalog-switch {
+        display: block;
+        width: auto;
+    }
+
+    .catalog-switch {
+        margin-top: 8px;
+        text-align: left;
+    }
+
+    .catalog-switch a {
+        margin: 0 6px 5px 0;
+    }
 }
 
 table.form-table {

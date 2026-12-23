@@ -28,15 +28,6 @@
     <p class="all-products">
         <a class="{{ $producto === '' ? 'active' : '' }}" href="{{ url('/') . ($verTodo ? '?ver_todo=1' : '') }}">Todos</a>
     </p>
-    <p class="all-products">
-        @if($verTodo)
-            <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => ($q === '' && $producto !== '') ? $producto : null, 'linea' => ($q === '' && $lineaSeleccionada !== '') ? $lineaSeleccionada : null, 'linea_abierta' => ($q === '' && $lineaAbierta !== '') ? $lineaAbierta : null))) }}">Catalogo del dueno</a>
-            <a class="active" href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => ($q === '' && $producto !== '') ? $producto : null, 'linea' => ($q === '' && $lineaSeleccionada !== '') ? $lineaSeleccionada : null, 'linea_abierta' => ($q === '' && $lineaAbierta !== '') ? $lineaAbierta : null, 'ver_todo' => '1'))) }}">Catalogo completo</a>
-        @else
-            <a class="active" href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => ($q === '' && $producto !== '') ? $producto : null, 'linea' => ($q === '' && $lineaSeleccionada !== '') ? $lineaSeleccionada : null, 'linea_abierta' => ($q === '' && $lineaAbierta !== '') ? $lineaAbierta : null))) }}">Catalogo del dueno</a>
-            <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => ($q === '' && $producto !== '') ? $producto : null, 'linea' => ($q === '' && $lineaSeleccionada !== '') ? $lineaSeleccionada : null, 'linea_abierta' => ($q === '' && $lineaAbierta !== '') ? $lineaAbierta : null, 'ver_todo' => '1'))) }}">Catalogo completo</a>
-        @endif
-    </p>
     @foreach($productosPorLinea as $linea => $productos)
         <?php $lineaActiva = $producto === '-' && $lineaSeleccionada === $linea; ?>
         @foreach($productos as $item)
@@ -65,13 +56,33 @@
     @endforeach
 </div>
 </td>
-<td class="catalog-main">
-<h2>Consulta de repuestos</h2>
+<td class="catalog-main" valign="top">
+<div class="catalog-heading">
+    <h2>Consulta de repuestos</h2>
+    <div class="catalog-switch">
+        <?php
+            $switchBaseParams = array_filter(array(
+                'q' => $q !== '' ? $q : null,
+                'producto' => ($q === '' && $producto !== '') ? $producto : null,
+                'linea' => ($q === '' && $lineaSeleccionada !== '') ? $lineaSeleccionada : null,
+                'linea_abierta' => ($q === '' && $lineaAbierta !== '') ? $lineaAbierta : null
+            ));
+            $switchCompletoParams = array_merge($switchBaseParams, array('ver_todo' => '1'));
+        ?>
+        @if($verTodo)
+            <a href="{{ url('/') . (count($switchBaseParams) ? '?' . http_build_query($switchBaseParams) : '') }}">Cat&aacute;logo del due&ntilde;o</a>
+            <a class="active" href="{{ url('/') . '?' . http_build_query($switchCompletoParams) }}">Ver cat&aacute;logo completo</a>
+        @else
+            <a class="active" href="{{ url('/') . (count($switchBaseParams) ? '?' . http_build_query($switchBaseParams) : '') }}">Cat&aacute;logo del due&ntilde;o</a>
+            <a href="{{ url('/') . '?' . http_build_query($switchCompletoParams) }}">Ver cat&aacute;logo completo</a>
+        @endif
+    </div>
+</div>
 <p class="note">Ingrese un codigo, descripcion, proveedor o rubro y presione Buscar.</p>
 @if(!$verTodo)
-    <p class="note">Mostrando catalogo del dueno. <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaAbierta !== '' ? $lineaAbierta : null, 'ver_todo' => '1'))) }}">Ver catalogo completo</a></p>
+    <p class="note">Mostrando catalogo del dueno.</p>
 @else
-    <p class="note">Mostrando catalogo completo. <a href="{{ url('/') . '?' . http_build_query(array_filter(array('q' => $q !== '' ? $q : null, 'producto' => $producto !== '' ? $producto : null, 'linea' => $lineaSeleccionada !== '' ? $lineaSeleccionada : null, 'linea_abierta' => $lineaAbierta !== '' ? $lineaAbierta : null))) }}">Ver catalogo del dueno</a></p>
+    <p class="note">Mostrando catalogo completo.</p>
 @endif
 
 @if(!$showResults)

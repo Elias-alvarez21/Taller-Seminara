@@ -197,24 +197,29 @@ class RepuestoCatalogFilterTest extends TestCase
         $this->assertMatchesRegularExpression('/href="[^"]*producto=MARCA\+A[^"]*ver_todo=1[^"]*"/', $content);
     }
 
-    public function test_sidebar_shows_mode_links_with_active_state(): void
+    public function test_catalog_mode_links_appear_by_heading_with_active_state_and_preserve_filters(): void
     {
         $this->insertRepuesto(array('codigo_articulo' => '078-0001', 'marca_producto' => 'MARCA A', 'linea' => 'LINEA A'));
 
         $responseDefault = $this->get('/');
         $responseDefault->assertStatus(200);
-        $responseDefault->assertSee('Catalogo del dueno');
-        $responseDefault->assertSee('Catalogo completo');
+        $responseDefault->assertSee('class="catalog-heading"', false);
+        $responseDefault->assertSee('class="catalog-switch"', false);
+        $responseDefault->assertSee('Cat&aacute;logo del due&ntilde;o', false);
+        $responseDefault->assertSee('Ver cat&aacute;logo completo', false);
         $contentDefault = $responseDefault->getContent();
-        $this->assertMatchesRegularExpression('/<a[^>]*class="active"[^>]*>\s*Catalogo del dueno\s*<\/a>/s', $contentDefault);
-        $this->assertDoesNotMatchRegularExpression('/<a[^>]*class="active"[^>]*>\s*Catalogo completo\s*<\/a>/s', $contentDefault);
-        $this->assertDoesNotMatchRegularExpression('/Todos<\/a>\s*\|/s', $contentDefault);
+        $this->assertMatchesRegularExpression('/<div class="catalog-switch">[\s\S]*?<a class="active"[^>]*>Cat&aacute;logo del due&ntilde;o<\/a>[\s\S]*?<a[^>]*>Ver cat&aacute;logo completo<\/a>/s', $contentDefault);
+        $this->assertStringNotContainsString('catalog-switch', substr($contentDefault, 0, strpos($contentDefault, 'catalog-main')));
 
-        $responseAll = $this->get('/?ver_todo=1');
+        $responseAll = $this->get('/?ver_todo=1&producto=MARCA+A&linea=LINEA+A&linea_abierta=LINEA+A');
         $responseAll->assertStatus(200);
         $contentAll = $responseAll->getContent();
-        $this->assertMatchesRegularExpression('/<a[^>]*class="active"[^>]*>\s*Catalogo completo\s*<\/a>/s', $contentAll);
-        $this->assertDoesNotMatchRegularExpression('/<a[^>]*class="active"[^>]*>\s*Catalogo del dueno\s*<\/a>/s', $contentAll);
+        $this->assertMatchesRegularExpression('/<div class="catalog-switch">[\s\S]*?<a[^>]*>Cat&aacute;logo del due&ntilde;o<\/a>[\s\S]*?<a class="active"[^>]*>Ver cat&aacute;logo completo<\/a>/s', $contentAll);
+        $decoded = html_entity_decode($contentAll, ENT_QUOTES);
+        $this->assertStringContainsString('producto=MARCA+A', $decoded);
+        $this->assertStringContainsString('linea=LINEA+A', $decoded);
+        $this->assertStringContainsString('linea_abierta=LINEA+A', $decoded);
+        $this->assertStringContainsString('ver_todo=1', $decoded);
     }
 
     public function test_main_note_shows_consistent_mode_text_and_links(): void
@@ -224,13 +229,13 @@ class RepuestoCatalogFilterTest extends TestCase
         $responseDefault = $this->get('/?q=JUNTA');
         $responseDefault->assertStatus(200);
         $responseDefault->assertSee('Mostrando catalogo del dueno.');
-        $responseDefault->assertSee('Ver catalogo completo');
+        $responseDefault->assertSee('Ver cat&aacute;logo completo', false);
         $responseDefault->assertDontSee('Ver todo el catalogo');
 
         $responseAll = $this->get('/?q=JUNTA&ver_todo=1');
         $responseAll->assertStatus(200);
         $responseAll->assertSee('Mostrando catalogo completo.');
-        $responseAll->assertSee('Ver catalogo del dueno');
+        $responseAll->assertSee('Cat&aacute;logo del due&ntilde;o', false);
         $responseAll->assertDontSee('Mostrando todo el catalogo.');
     }
 

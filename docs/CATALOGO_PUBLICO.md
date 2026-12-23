@@ -17,6 +17,8 @@ Parametro GET: `ver_todo=1`.
 
 El parametro se conserva en la busqueda y en la navegacion del sidebar (marca/linea) mediante links/hidden input.
 
+Los toggles «Catálogo del dueño» y «Ver catálogo completo» aparecen junto al título «Consulta de repuestos». En pantallas angostas pasan debajo del título.
+
 ## Busqueda por codigo
 
 La busqueda (`q`) acepta:
