@@ -21,6 +21,7 @@ td.header {
 }
 
 td.header h1 {
+    color: #ffffff;
     margin: 0;
     padding: 0;
     font-size: 24px;
@@ -323,8 +324,145 @@ table.msg-error td {
     color: #990000;
 }
 
+.admin-page {
+    color: #222222;
+}
+
+.admin-page h2 {
+    margin-bottom: 12px;
+}
+
+.admin-page h3 {
+    margin: 0 0 8px 0;
+    color: #1f4e79;
+    font-size: 16px;
+}
+
+.admin-user {
+    margin: 0 0 16px 0;
+    padding: 9px 12px;
+    border-left: 3px solid #1f4e79;
+    background-color: #f4f8fb;
+}
+
+.admin-section {
+    margin: 0 0 20px 0;
+}
+
+.admin-note,
+.admin-empty {
+    margin: 0 0 12px 0;
+    color: #444444;
+}
+
+.admin-actions {
+    display: block;
+}
+
+.admin-card {
+    display: block;
+    margin: 0 0 10px 0;
+    padding: 12px 14px;
+    border: 1px solid #b7c9d9;
+    background-color: #f4f8fb;
+}
+
+.admin-card p {
+    margin: 0 0 9px 0;
+}
+
+.admin-card .admin-card-title {
+    margin-bottom: 5px;
+    color: #1f4e79;
+    font-size: 15px;
+    font-weight: bold;
+}
+
+.admin-card input[type="file"] {
+    max-width: 100%;
+}
+
+table.admin-runs {
+    border-collapse: collapse;
+    margin-top: 8px;
+    background-color: #ffffff;
+}
+
+table.admin-runs th,
+table.admin-runs td {
+    border: 1px solid #b7c9d9;
+    padding: 7px 8px;
+    text-align: left;
+    vertical-align: top;
+    font-size: 13px;
+}
+
+table.admin-runs th {
+    background-color: #dbe8f5;
+    color: #1f4e79;
+}
+
+table.admin-runs tr:nth-child(even) td {
+    background-color: #f4f8fb;
+}
+
+.admin-logout {
+    margin-top: 16px;
+    padding-top: 12px;
+    border-top: 1px solid #cccccc;
+}
+
+.login-panel {
+    max-width: 600px;
+    padding: 16px;
+    border: 1px solid #b7c9d9;
+    background-color: #f4f8fb;
+}
+
+.login-panel .admin-note {
+    margin-bottom: 14px;
+}
+
+.login-form .input-text {
+    width: 240px;
+    max-width: 100%;
+}
+
+@media screen and (max-width: 700px) {
+    .login-panel {
+        padding: 12px;
+    }
+
+    .login-form .form-table,
+    .login-form .form-table tr,
+    .login-form .form-table td {
+        display: block;
+        width: auto;
+    }
+
+    .login-form td.label-cell {
+        padding: 6px 0 3px 0;
+    }
+}
+
 table.msg-ok td {
     background-color: #e8f5e8;
     border: 1px solid #669966;
     color: #225522;
+}
+
+/* Visual alignment for administrative pages within the shared home shell. */
+.admin-page {
+    background-color: #ffffff;
+}
+
+.admin-page h2 {
+    color: #111111;
+}
+
+.login-panel {
+    max-width: none;
+    padding: 0;
+    border: 0;
+    background-color: transparent;
 }

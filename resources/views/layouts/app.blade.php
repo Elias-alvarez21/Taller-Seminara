@@ -13,8 +13,8 @@
                 <table width="100%" cellpadding="0" cellspacing="0" border="0">
                     <tr>
                         <td class="header-title">
-                            <h1>Catalogo de Repuestos</h1>
-                            <p class="header-sub">Consulta interna - Taller Seminara</p>
+                            <h1>Taller Seminara</h1>
+                            <p class="header-sub">Consulta interna - Catalogo de Repuestos </p>
                         </td>
                         <td class="header-nav" align="right">
                             <a class="nav-link" href="{{ url('/') }}">Inicio</a>

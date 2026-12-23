@@ -3,7 +3,10 @@
 @section('title', 'Ingreso administrador')
 
 @section('content')
+<div class="admin-page admin-login">
+<div class="login-panel">
 <h2>Ingreso al area administrativa</h2>
+<p class="admin-note">Ingrese sus credenciales para acceder a las herramientas de administración.</p>
 
 @if($errors->any())
     <table class="msg msg-error" width="100%" cellpadding="6" cellspacing="0" border="0">
@@ -34,4 +37,6 @@
         </tr>
     </table>
 </form>
+</div>
+</div>
 @endsection
