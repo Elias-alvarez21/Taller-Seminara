@@ -66,6 +66,21 @@ class AdminAuthTest extends TestCase
         $this->assertGuest();
     }
 
+    public function test_login_is_limited_after_five_attempts(): void
+    {
+        for ($attempt = 0; $attempt < 5; $attempt++) {
+            $this->from('/admin/login')->post('/admin/login', [
+                'email' => 'admin@local.test',
+                'password' => 'incorrecta',
+            ])->assertRedirect('/admin/login');
+        }
+
+        $this->post('/admin/login', [
+            'email' => 'admin@local.test',
+            'password' => 'incorrecta',
+        ])->assertTooManyRequests();
+    }
+
     public function test_logout_clears_session(): void
     {
         $user = User::create([

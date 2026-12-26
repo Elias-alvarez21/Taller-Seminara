@@ -30,16 +30,16 @@
    - `http://127.0.0.1:8080/` (consulta)
    - `http://127.0.0.1:8080/admin/login` (admin)
 
-## 2. Crear usuario administrador
+## 2. Acceso y layout administrativo
 
-No hay usuario admin por defecto. Crear manualmente (una sola vez):
+El seeder ya no crea un usuario administrador. Después de migrar la base, ejecuta `php artisan admin:create` desde la terminal local. El comando solicita nombre, correo, contraseña y confirmación; la contraseña se introduce de forma oculta, no como argumento del proceso, y debe tener al menos 12 caracteres.
 
-```bash
-php artisan tinker --execute="App\Models\User::create(['name'=>'Admin','email'=>'admin@local.test','password'=>Illuminate\Support\Facades\Hash::make('DEFINIR_CLAVE_SEGURA')]);"
-```
+El area administrativa usa el layout compartido de la aplicacion. De arriba hacia abajo, la pagina muestra:
 
-- Reemplazar correo y clave por valores reales.
-- No guardar claves reales en git, tickets ni capturas.
+- **Encabezado:** nombre Taller Seminara y subtitulo Consulta interna - Catalogo de Repuestos.
+- **Navegacion:** enlaces Inicio y Administracion, alineados a la derecha.
+- **Contenido:** area central con las acciones administrativas, mensajes y ejecuciones recientes.
+- **Pie:** Catalogo interno. Precios sujetos a actualizacion.
 
 ## 3. Pruebas
 

@@ -106,16 +106,13 @@ Detalle ampliado: [`docs/ARQUITECTURA.md`](docs/ARQUITECTURA.md).
 
 ## Creacion del usuario administrador
 
-No existe usuario admin sembrado por defecto. Crear uno manualmente por consola (una sola vez), con una clave propia definida por el operador:
+No se crea un usuario admin al sembrar la base. Después de migrar, crea uno desde la terminal local:
 
 ```bash
-php artisan tinker --execute="App\Models\User::create(['name'=>'Admin','email'=>'admin@local.test','password'=>Illuminate\Support\Facades\Hash::make('DEFINIR_CLAVE_SEGURA')]);"
+php artisan admin:create
 ```
 
-Notas:
-- Reemplazar el correo y la clave por valores reales del entorno. No documentar ni versionar claves reales.
-- La clave se almacena hasheada por Laravel (`password` casteado como `hashed`).
-- Si el usuario ya existe, el comando fallara por unicidad de `email`.
+El comando solicita nombre, correo, contraseña y confirmación de forma interactiva; la contraseña se oculta y no se pasa como argumento ni queda en el historial del shell. Usa una contraseña propia de al menos 12 caracteres.
 
 ## Rutas disponibles
 
@@ -123,7 +120,7 @@ Notas:
 |---|---|---|---|
 | GET | `/` | No | Consulta de repuestos (busqueda FTS5). |
 | GET | `/admin/login` | No (redirige a `/admin` si ya hay sesion) | Formulario de ingreso administrativo. |
-| POST | `/admin/login` | No | Valida credenciales e inicia sesion. |
+| POST | `/admin/login` | No (maximo 5 intentos por minuto e IP) | Valida credenciales e inicia sesion. |
 | POST | `/admin/logout` | Si (sesion activa) | Cierra sesion e invalida token CSRF. |
 | GET | `/admin` | Si (`auth`) | Panel e historial de ejecuciones LCP. |
 | POST | `/admin/lcp/download` | Si (`auth`, CSRF) | Validar (`mode=validate`) o descargar (`mode=download`) catalogo. |
