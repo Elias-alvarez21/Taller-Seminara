@@ -121,4 +121,107 @@
 </td>
 </tr>
 </table>
+<script>
+(function () {
+    if (!window.fetch || !window.DOMParser || !window.history || !history.pushState) return;
+
+    var main = document.querySelector('.catalog-main');
+    var menu = document.querySelector('.product-menu');
+    if (!main || !menu) return;
+
+    function isSameOrigin(url) {
+        var a = document.createElement('a');
+        a.href = url;
+        return a.protocol === window.location.protocol && a.host === window.location.host;
+    }
+
+    function swapFromHtml(html, url, push) {
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var newMain = doc.querySelector('.catalog-main');
+        var newMenu = doc.querySelector('.product-menu');
+        if (!newMain || !newMenu) {
+            window.location.href = url;
+            return;
+        }
+        main.innerHTML = newMain.innerHTML;
+        menu.innerHTML = newMenu.innerHTML;
+        if (push) {
+            history.pushState({catalogAjax: true}, '', url);
+        }
+        bind();
+    }
+
+    function navigate(url, push) {
+        if (!isSameOrigin(url)) {
+            window.location.href = url;
+            return;
+        }
+        main.style.opacity = '0.6';
+        fetch(url, {
+            headers: {
+                'X-Requested-With': 'XMLHttpRequest',
+                'Accept': 'text/html'
+            },
+            credentials: 'same-origin'
+        }).then(function (response) {
+            if (!response.ok) throw new Error('HTTP ' + response.status);
+            return response.text();
+        }).then(function (html) {
+            swapFromHtml(html, url, push);
+        }).catch(function () {
+            window.location.href = url;
+        }).then(function () {
+            main.style.opacity = '';
+        }, function () {
+            main.style.opacity = '';
+        });
+    }
+
+    function bind() {
+        var links = document.querySelectorAll('.product-menu a, .catalog-switch a');
+        for (var i = 0; i < links.length; i++) {
+            if (links[i].getAttribute('data-ajax-bound') === '1') continue;
+            links[i].setAttribute('data-ajax-bound', '1');
+            links[i].addEventListener('click', function (e) {
+                if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+                var url = this.href;
+                if (!url || !isSameOrigin(url)) return;
+                e.preventDefault();
+                navigate(url, true);
+            });
+        }
+
+        var form = menu.querySelector('form.search-form');
+        if (form && form.getAttribute('data-ajax-bound') !== '1') {
+            form.setAttribute('data-ajax-bound', '1');
+            form.addEventListener('submit', function (e) {
+                if (e.defaultPrevented) return;
+                e.preventDefault();
+                var action = form.getAttribute('action') || window.location.href;
+                var params = [];
+                var elements = form.elements;
+                for (var i = 0; i < elements.length; i++) {
+                    var el = elements[i];
+                    if (!el.name || el.disabled) continue;
+                    if ((el.type === 'checkbox' || el.type === 'radio') && !el.checked) continue;
+                    if (el.type === 'submit' || el.type === 'button' || el.type === 'image') continue;
+                    params.push(encodeURIComponent(el.name) + '=' + encodeURIComponent(el.value));
+                }
+                var query = params.join('&');
+                var url = action;
+                if (query) {
+                    url += (action.indexOf('?') === -1 ? '?' : '&') + query;
+                }
+                navigate(url, true);
+            });
+        }
+    }
+
+    window.addEventListener('popstate', function () {
+        navigate(window.location.href, false);
+    });
+
+    bind();
+})();
+</script>
 @endsection
