@@ -7,6 +7,16 @@ if (!is_string($downloadUrl) || trim($downloadUrl) === '' || rtrim(trim($downloa
     $downloadUrl = $portal . '/api/producto/GetWithLoadOptions';
 }
 
+// Una ruta relativa se resuelve contra la raiz del proyecto: el cwd difiere entre
+// CLI (raiz del proyecto) y php-fpm (directorio del script), y con una ruta relativa
+// el scraper intentaba mkdir() en un directorio sin permisos de escritura para www-data.
+$downloadPath = trim((string) env('LCP_DOWNLOAD_PATH', ''));
+if ($downloadPath === '') {
+    $downloadPath = storage_path('app/import');
+} elseif (!str_starts_with($downloadPath, '/') && preg_match('/^[A-Za-z]:[\\\\\/]/', $downloadPath) !== 1) {
+    $downloadPath = base_path($downloadPath);
+}
+
 return [
     /*
     | Contrato de ingesta LCP (local, automatizable).
@@ -26,7 +36,7 @@ return [
         // RespuestaSesion.AccessToken del bundle con serialización camelCase; configurable si cambia.
         'access_token_field' => env('LCP_ACCESS_TOKEN_FIELD', 'accessToken'),
         // Ruta local (fuera de git) donde se deja el XLSX descargado/manual.
-        'download_path' => env('LCP_DOWNLOAD_PATH', storage_path('app/import')),
+        'download_path' => $downloadPath,
         // Nombre fijo usado como "proveedor" en la clave compuesta (proveedor,codigo_articulo).
         'proveedor_nombre' => env('LCP_PROVEEDOR_NOMBRE', 'La Casa del Palier'),
         // Archivo XLSX local por defecto para la importacion.

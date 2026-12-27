@@ -6,6 +6,7 @@ use App\Models\LcpRun;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 use Throwable;
@@ -58,6 +59,14 @@ class AdminLcpController extends Controller
             return back()->with('status', 'La operación terminó correctamente.');
         } catch (Throwable $exception) {
             // Never persist command output or exception messages: they may contain credentials or local details.
+            // Se registra en el log local solo el tipo y la ubicacion de la excepcion (sin mensaje),
+            // para poder diagnosticar sin volcar posibles credenciales en la BD ni en el log.
+            Log::error('Operación LCP falló', [
+                'operation' => $operation,
+                'exception' => $exception::class,
+                'code' => $exception->getCode(),
+                'location' => $exception->getFile() . ':' . $exception->getLine(),
+            ]);
             $run->update(['status' => 'failed', 'finished_at' => now(), 'error' => 'La operación falló. Revise la configuración y los registros locales del servidor.']);
             return back()->withErrors(['operation' => 'La operación falló. Revise la configuración y los registros locales del servidor.']);
         } finally {
