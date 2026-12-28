@@ -4,7 +4,13 @@
 
 @section('content')
 <div class="admin-page">
+<div class="admin-header">
+<form method="post" action="{{ url('/admin/logout') }}" class="admin-logout">
+    @csrf
+    <input type="submit" value="Cerrar sesion" class="btn">
+</form>
 <h2>Area administrativa</h2>
+</div>
 
 <p class="admin-user">Usuario conectado: <strong>{{ auth()->user()->name }}</strong> ({{ auth()->user()->email }})</p>
 
@@ -41,18 +47,18 @@
 
 <div class="admin-section">
 <h3>Actualización automática de precios</h3>
-<p class="admin-note">Opcional. Al activarla, el catálogo se descarga e importa a la fecha y hora indicadas (hora del servidor: {{ config('app.timezone') }}). Una vez completada con éxito, la programación se desactiva automáticamente.</p>
-@if ($schedule['enabled'])
-    <p class="admin-note">Fecha programada: <strong>{{ $schedule['date'] }} {{ $schedule['hour'] }}:{{ $schedule['minute'] }}</strong></p>
-@else
-    <p class="admin-note">Actualización automática desactivada.</p>
-@endif
-@if ($schedule['last_run'])
-    <p class="admin-note">Última ejecución automática: {{ $schedule['last_run'] }} ({{ $schedule['last_status'] }}).</p>
-@endif
 <form method="post" action="{{ route('admin.lcp.schedule') }}" class="admin-card admin-schedule">
     @csrf
     <p class="admin-card-title">Programar fecha de actualización</p>
+    <p class="admin-note">Opcional. Al activarla, el catálogo se descarga e importa a la fecha (YYYY-MM-DD) y hora indicadas (hora del servidor: {{ config('app.timezone') }}). Una vez completada con éxito, la programación se desactiva automáticamente.</p>
+    @if ($schedule['enabled'])
+        <p class="admin-note">Fecha programada: <strong>{{ $schedule['date'] }} {{ $schedule['hour'] }}:{{ $schedule['minute'] }}</strong></p>
+    @else
+        <p class="admin-note">Actualización automática desactivada.</p>
+    @endif
+    @if ($schedule['last_run'])
+        <p class="admin-note">Última ejecución automática: {{ $schedule['last_run'] }} ({{ $schedule['last_status'] }}).</p>
+    @endif
     <table class="form-table" cellpadding="4" cellspacing="0" border="0">
         <tr>
             <td class="label-cell"><label for="auto_update_enabled">Estado</label></td>
@@ -64,7 +70,7 @@
             </td>
         </tr>
         <tr>
-            <td class="label-cell"><label for="auto_update_date">Fecha (YYYY-MM-DD)</label></td>
+            <td class="label-cell"><label for="auto_update_date">Fecha</label></td>
             <td><input type="text" id="auto_update_date" name="auto_update_date" value="{{ old('auto_update_date', $schedule['date']) }}" size="12" maxlength="10" class="input-text"></td>
         </tr>
         <tr>
@@ -106,10 +112,5 @@
 </table>
 @endif
 </div>
-
-<form method="post" action="{{ url('/admin/logout') }}" class="admin-logout">
-    @csrf
-    <input type="submit" value="Cerrar sesion" class="btn">
-</form>
 </div>
 @endsection

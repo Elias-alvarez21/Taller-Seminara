@@ -419,10 +419,16 @@ table.admin-runs tr:nth-child(even) td {
     background-color: #f4f8fb;
 }
 
+.admin-header {
+    overflow: hidden;
+    margin-bottom: 4px;
+}
+
 .admin-logout {
-    margin-top: 16px;
-    padding-top: 12px;
-    border-top: 1px solid #cccccc;
+    float: right;
+    margin: 0;
+    padding: 0;
+    border: 0;
 }
 
 .login-panel {
