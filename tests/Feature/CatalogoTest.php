@@ -223,4 +223,29 @@ class CatalogoTest extends TestCase
         $this->assertStringContainsString('LCP', $content);
         $this->assertStringContainsString('OTRO', $content);
     }
+
+    public function test_results_show_no_se_encuentra_for_missing_status_and_empty_cells(): void
+    {
+        $now = now();
+        \Illuminate\Support\Facades\DB::table('repuestos')->insert([
+            [
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-MISS', 'descripcion' => 'DESCRIPCION VIEJA',
+                'linea' => 'FRENOS', 'precio_costo' => 50.00, 'precio_lista' => 50.00,
+                'estado' => 'No se encuentra', 'created_at' => $now, 'updated_at' => $now,
+            ],
+            [
+                'proveedor' => 'LCP', 'codigo_articulo' => '078-EMPTY', 'descripcion' => null,
+                'linea' => 'FRENOS', 'precio_costo' => 0, 'precio_lista' => null, 'estado' => 'Disponible',
+                'created_at' => $now, 'updated_at' => $now,
+            ],
+        ]);
+
+        $response = $this->get('/?q=078&ver_todo=1');
+        $response->assertStatus(200)
+            ->assertSee('<th>Estado</th>', false)
+            ->assertSee('No se encuentra')
+            ->assertSee('$50,00');
+
+        $this->assertSame(3, substr_count($response->getContent(), 'No se encuentra'));
+    }
 }

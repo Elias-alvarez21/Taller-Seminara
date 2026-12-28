@@ -78,7 +78,7 @@ class RepuestoController extends Controller
                     ? 'FROM repuestos_fts INNER JOIN repuestos r ON r.id = repuestos_fts.rowid '
                     : 'FROM repuestos r ';
                 $repuestos = DB::select(
-                    'SELECT r.id, r.proveedor, r.codigo_articulo, r.descripcion, r.precio_costo, r.rubro, r.ubicacion '
+                    'SELECT r.id, r.proveedor, r.codigo_articulo, r.descripcion, r.precio_costo, r.rubro, r.ubicacion, r.estado '
                     . $from
                     . 'WHERE ' . implode(' AND ', $where) . ' '
                     . 'ORDER BY ' . ($useFtsJoin ? 'rank' : 'r.codigo_articulo') . ' LIMIT 100',

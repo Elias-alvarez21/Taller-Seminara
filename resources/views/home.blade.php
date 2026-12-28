@@ -108,12 +108,20 @@
             <th>Codigo</th>
             <th>Descripcion</th>
             <th>Precio</th>
+            <th>Estado</th>
         </tr>
         @foreach($repuestos as $r)
+        <?php
+            $sinDescripcion = trim((string) $r->descripcion) === '';
+            $sinPrecio = $r->precio_costo === null || (float) $r->precio_costo <= 0;
+            $noDisponible = ($r->estado ?? '') === 'No se encuentra';
+            $precioTexto = $sinPrecio ? 'No se encuentra' : '$' . number_format((float) $r->precio_costo, 2, ',', '.');
+        ?>
         <tr class="{{ $loop->odd ? 'row-odd' : 'row-even' }}">
-            <td>{{ $r->codigo_articulo }}</td>
-            <td>{{ $r->descripcion }}</td>
-            <td class="num">${{ number_format((float) $r->precio_costo, 2, ',', '.') }}</td>
+            <td>{{ trim((string) $r->codigo_articulo) !== '' ? $r->codigo_articulo : 'No se encuentra' }}</td>
+            <td>{{ $sinDescripcion ? 'No se encuentra' : $r->descripcion }}</td>
+            <td class="num">{{ $precioTexto }}</td>
+            <td class="{{ $noDisponible ? 'state-missing' : '' }}">{{ $noDisponible ? 'No se encuentra' : 'Disponible' }}</td>
         </tr>
         @endforeach
     </table>
