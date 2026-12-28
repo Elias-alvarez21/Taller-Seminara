@@ -40,7 +40,7 @@ return [
         // Nombre fijo usado como "proveedor" en la clave compuesta (proveedor,codigo_articulo).
         'proveedor_nombre' => env('LCP_PROVEEDOR_NOMBRE', 'La Casa del Palier'),
         // Archivo XLSX local por defecto para la importacion.
-        'xlsx_path' => env('LCP_XLSX_PATH', base_path('La Casa Del Paliers.xlsx')),
+        'xlsx_path' => env('LCP_XLSX_PATH') ?: base_path('La Casa Del Paliers.xlsx'),
     ],
 
     // Mapeo de columnas del XLSX (cabecera fila 1) -> campos internos.
