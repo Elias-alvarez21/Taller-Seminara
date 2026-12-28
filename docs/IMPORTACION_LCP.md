@@ -78,3 +78,36 @@ LCP_DOWNLOAD_PATH=storage/app/import
 Inicie sesion en `/admin` con un usuario creado por consola (ver README). El panel ofrece acciones independientes para validar la descarga remota sin guardar, descargar el catalogo e importar un XLSX cargado (maximo 50 MiB). Cada accion POST requiere sesion autenticada y token CSRF; un bloqueo exclusivo en `storage/app/lcp-admin.lock` impide solapamientos.
 
 Las ejecuciones se guardan en `lcp_runs` con operacion, estado, inicio/fin, resumen breve y error generico. No se guardan salidas de comandos, credenciales ni mensajes de excepcion. Configure `LCP_USERNAME` y `LCP_PASSWORD` solo en el entorno del servidor. Ejecute `php artisan migrate --force` tras actualizar.
+
+## Actualización automática opcional por fecha
+
+Desde `/admin` -> **Actualización automática de precios** se puede programar una única fecha y hora futura (formato `YYYY-MM-DD HH:MM`, interpretada en `config('app.timezone')`, visible en el panel). El formulario usa `<input type="text">` y `<select>` para conservar compatibilidad HTML 4.01 / IE8. La fecha se guarda en la tabla `lcp_settings` de la misma base SQLite (clave `auto_update_at`), no en `.env` ni en `config/import.php`. También permite desactivar y borrar la programación sin ejecutar la descarga.
+
+El comando `php artisan lcp:auto-update` está registrado en `bootstrap/app.php` con frecuencia `everyMinute()` (`php artisan schedule:list`). En cada minuto comprueba, bajo el bloqueo compartido `storage/app/lcp-admin.lock` (el mismo que usa el panel), si existe una fecha vencida:
+
+- Sin fecha o fecha aún futura: no descarga, no escribe y no crea registro en `lcp_runs`.
+- `--dry-run`: informa si la fecha está vencida sin descargar ni modificar la base.
+- Fecha vencida: descarga el catálogo, importa con `--abort-on-error` (cualquier error de fila revierte la transacción completa, incluido el snapshot), registra `auto_update` en `lcp_runs`, limpia `auto_update_at` y guarda la última ejecución en `lcp_settings`. Si hay otra operación en curso, omite la ejecución sin error para reintentar al minuto siguiente.
+- Ante fallo: la fecha programada se conserva para el siguiente minuto, los datos y snapshots quedan intactos y `lcp_runs` registra un error genérico sin credenciales ni mensajes de excepción.
+
+Para activar la ejecución del scheduler del sistema (la aplicación no requiere Internet ni localhost para la consulta, pero sí para descargar del portal):
+
+**Windows (Programador de tareas)** — crear una tarea básica "LCP Schedule Run", ejecutar `php artisan schedule:run` cada 5 minutos o, para respetar la ventana exacta de un minuto, cada 1 minuto, con "Iniciar en" la carpeta del proyecto y cuenta con permisos de escritura en `storage/` y `database/`:
+
+```powershell
+php artisan schedule:run
+```
+
+**Linux (cron)** — como usuario propietario de la app:
+
+```cron
+* * * * * cd /ruta/a/trevally && php artisan schedule:run >> /dev/null 2>&1
+```
+
+Alternativamente, puede invocarse `php artisan lcp:auto-update` directamente desde el programador del sistema; el bloqueo compartido evita solapamientos con el panel.
+
+## Snapshot previo y códigos ausentes
+
+Antes de actualizar precios, dentro de la misma transacción se copia la lista completa de `repuestos` a `repuestos_snapshots` y `repuestos_snapshot_items` mediante `INSERT INTO ... SELECT ...` explícito (sin triggers SQLite). Se conservan los 5 snapshots más recientes; el recorte se ejecuta después de confirmar la transacción. Para inspeccionar o restaurar precios anteriores, consultar `repuestos_snapshot_items` filtrando por `snapshot_id` y `codigo_articulo`.
+
+El importador **nunca elimina** filas. Los códigos presentes en la nueva lista quedan con `estado = 'Disponible'` y los ausentes pasan a `estado = 'No se encuentra'`, conservando `precio_lista` y `precio_costo` vigentes. La consulta `/` muestra la columna `Estado` y reemplaza por `No se encuentra` cualquier celda vacía (código, descripción o precio), manteniendo visible todo el catálogo. `import:lcp-xlsx` conserva su comportamiento por fila con confirmación parcial; `--abort-on-error` (usado por la actualización automática) revierte todo ante el primer error.

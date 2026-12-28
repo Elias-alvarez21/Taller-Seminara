@@ -6,17 +6,17 @@ Aplicacion interna (intranet LAN) para consultar repuestos de una casa de repues
 
 **Objetivo:** disponer de un catalogo local, rapido y seguro para consultar repuestos desde mostrador en la red interna del taller, con importacion y actualizacion desde el archivo local del proveedor.
 
-**Alcance actual (T1 / scaffold-base):**
-- Consulta de repuestos en modo solo lectura (ruta `/`).
+**Alcance actual:**
+- Consulta de repuestos en modo solo lectura (ruta `/`), con columna `Estado` y `No se encuentra` para registros ausentes o celdas vacias.
 - Busqueda por texto sobre proveedor, codigo, descripcion y rubro mediante SQLite FTS5.
 - Acceso administrativo protegido por autenticacion nativa de Laravel (sesion por cookie).
 - Esquema de base de datos para usuarios/sesiones/cache/jobs y tabla `repuestos` con indice FTS5 sincronizado por triggers.
-- Importacion local XLSX con `php artisan import:lcp`, incluyendo `--dry-run` para validar sin escribir.
-- Panel `/admin` para validar/descargar el catalogo remoto e importar XLSX, con historial local de ejecuciones.
-- Pruebas automatizadas de esquema/FTS5, busqueda y autenticacion.
+- Descarga remota autenticada (`php artisan lcp:download`), importacion XLSX (`php artisan import:lcp-xlsx`, `--dry-run`, `--abort-on-error`) y snapshot previo en la misma base (ultimos 5).
+- Panel `/admin` para validar/descargar el catalogo remoto, importar XLSX y programar opcionalmente la fecha de actualizacion automatica, con historial local de ejecuciones.
+- Actualizacion automatica opcional por fecha (`lcp:auto-update` cada minuto, disparada por `schedule:run` del sistema), con bloqueo compartido y auto-desactivacion tras exito.
+- Pruebas automatizadas de esquema/FTS5, busqueda, autenticacion, descarga, importacion, snapshots y programacion.
 
 **Fuera de alcance actual:**
-- Scraper autenticado y descarga remota del proveedor.
 - Calculo comercial final de precio publico (margen/IVA por rubro) y administracion de margenes.
 - Gestion de stock/ubicaciones avanzada y alta/edicion de repuestos desde UI.
 
@@ -204,29 +204,22 @@ Pruebas automatizadas (PHPUnit, SQLite en memoria):
 php artisan test
 ```
 
-Cobertura actual:
-- `tests/Feature/CatalogoTest.php`: render de `/` y busqueda con resultado.
+Cobertura actual (80 tests, 504 assertions):
+- `tests/Feature/CatalogoTest.php`: render de `/`, busqueda y estado `No se encuentra`.
 - `tests/Feature/AdminAuthTest.php`: redirect de `/admin` sin sesion, login valido/invalido, logout.
 - `tests/Feature/RepuestosSchemaTest.php`: FTS5 devuelve fila insertada y UNIQUE `(proveedor, codigo_articulo)`.
+- `tests/Feature/LcpCatalogDownloadTest.php`, `tests/Feature/AdminLcpPanelTest.php`, `tests/Feature/LcpXlsxImportTest.php`: descarga simulada, panel, importacion, snapshots y estado.
+- `tests/Feature/LcpSchedulePanelTest.php`, `tests/Feature/LcpAutoUpdateTest.php`: programacion opcional, bloqueo compartido, ejecucion automatica y rollback.
 
-Ejecucion verificada en esta actualizacion documental: `php artisan test` paso (9 tests, 18 assertions, OK).
-
-## Decisiones abiertas y backlog T2
+## Decisiones abiertas y backlog
 
 ### Decisiones abiertas
-- Confirmar si `Marca Producto` o el nombre fijo del proveedor va en `proveedor`.
-- Definir si `Marca Vehiculo` / `Modelo Vehiculo` / `Stock` / `Est.` se agregan como columnas o tabla de aplicacion.
-- Confirmar formato real de descarga (CSV vs XLSX) y endpoint/selector autenticado del proveedor.
 - Definir regla de margen/IVA por rubro/proveedor y donde se configura.
-- Definir politica para registros ausentes en una importacion (inactivar vs conservar).
-- Definir estrategia de sincronizacion extractor -> servidor LAN (copia de SQLite, paquete de importacion, etc.).
+- Definir estrategia de copia de la base a un servidor LAN aislado si se mantiene sin Internet.
 
-### Backlog T2 (propuesto)
-- Implementar autenticacion/descarga del scraper en nodo extractor (con secretos solo en entorno).
-- Agregar normalizacion robusta de precios/encoding y manejo de errores de archivo.
-- Agregar UI administrativa para importacion y configuracion de margenes.
+### Backlog (propuesto)
+- Agregar UI administrativa para configuracion de margenes.
 - Calcular/mostrar `precio_publico` segun reglas de negocio (margen + IVA).
-- Registrar auditoria de importaciones (sin datos sensibles).
 - Hardening de despliegue (backup de SQLite, restore, monitoreo basico).
 
 ## Documentacion complementaria
