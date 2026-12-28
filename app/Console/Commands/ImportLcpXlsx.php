@@ -10,7 +10,8 @@ class ImportLcpXlsx extends Command
     protected $signature = 'import:lcp-xlsx
         {--file= : Ruta al archivo XLSX (por defecto: LCP_XLSX_PATH o "La Casa Del Paliers.xlsx" en la raiz del proyecto)}
         {--proveedor= : Nombre de proveedor a usar en la clave de negocio}
-        {--dry-run : Valida y calcula cambios sin escribir en la base}';
+        {--dry-run : Valida y calcula cambios sin escribir en la base}
+        {--abort-on-error : Cancela y revierte toda la transacción ante el primer error de fila}';
 
     protected $description = 'Importa el catalogo local XLSX de La Casa del Palier a la tabla repuestos (upsert idempotente).';
 
@@ -24,9 +25,10 @@ class ImportLcpXlsx extends Command
         }
         $proveedor = $this->option('proveedor');
         $dryRun = (bool) $this->option('dry-run');
+        $abortOnError = (bool) $this->option('abort-on-error');
 
         try {
-            $stats = $service->import($file, is_string($proveedor) ? $proveedor : null, $dryRun);
+            $stats = $service->import($file, is_string($proveedor) ? $proveedor : null, $dryRun, $abortOnError);
         } catch (\Throwable $e) {
             $this->error('Error al importar: ' . $e->getMessage());
             return self::FAILURE;
@@ -40,6 +42,10 @@ class ImportLcpXlsx extends Command
         $this->line('Creadas: ' . $stats['created']);
         $this->line('Actualizadas: ' . $stats['updated']);
         $this->line('Omitidas: ' . $stats['skipped']);
+        $this->line('No disponibles: ' . $stats['unavailable']);
+        if ($stats['snapshot_id'] !== null) {
+            $this->line('Snapshot previo: ' . $stats['snapshot_id']);
+        }
         $this->line('Errores: ' . count($stats['errors']));
 
         $limit = 20;

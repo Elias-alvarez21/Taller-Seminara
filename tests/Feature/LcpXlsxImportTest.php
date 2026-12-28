@@ -138,6 +138,109 @@ class LcpXlsxImportTest extends TestCase
         $this->assertDatabaseCount('repuestos', 0);
     }
 
+    public function test_snapshot_captures_previous_list_before_update_and_prunes_to_five(): void
+    {
+        DB::table('repuestos')->insert([
+            [
+                'proveedor' => 'La Casa del Palier', 'codigo_articulo' => '001-A', 'descripcion' => 'VIEJA A',
+                'linea' => 'VIEJA A', 'precio_lista' => 50.00, 'precio_costo' => 50.00, 'estado' => 'Disponible',
+                'created_at' => now(), 'updated_at' => now(),
+            ],
+            [
+                'proveedor' => 'La Casa del Palier', 'codigo_articulo' => '002-B', 'descripcion' => 'VIEJA B',
+                'linea' => 'VIEJA B', 'precio_lista' => 80.00, 'precio_costo' => 80.00, 'estado' => 'Disponible',
+                'created_at' => now(), 'updated_at' => now(),
+            ],
+        ]);
+
+        $path = $this->makeXlsx([
+            ['Codigo', 'Linea', 'Marca Vehiculo', 'Modelo Vehiculo', 'Marca Producto', 'Precio de Lista'],
+            ['001-A', 'NUEVA A', 'AGRALE', '1600', 'NAKATA', 120.00],
+        ]);
+
+        $service = new LcpXlsxImportService();
+        $stats = $service->import($path, 'La Casa del Palier');
+
+        $this->assertSame(1, $stats['unavailable']);
+        $this->assertDatabaseCount('repuestos_snapshots', 1);
+        $snapshot = DB::table('repuestos_snapshots')->first();
+        $this->assertSame(2, $snapshot->items_count);
+        $this->assertEquals(50.00, (float) DB::table('repuestos_snapshot_items')->where('codigo_articulo', '001-A')->value('precio_costo'));
+        $this->assertEquals(80.00, (float) DB::table('repuestos_snapshot_items')->where('codigo_articulo', '002-B')->value('precio_costo'));
+
+        $updated = DB::table('repuestos')->where('codigo_articulo', '001-A')->first();
+        $this->assertEquals(120.00, (float) $updated->precio_costo);
+        $this->assertSame('Disponible', $updated->estado);
+
+        $missing = DB::table('repuestos')->where('codigo_articulo', '002-B')->first();
+        $this->assertNotNull($missing);
+        $this->assertEquals(80.00, (float) $missing->precio_costo);
+        $this->assertEquals(80.00, (float) $missing->precio_lista);
+        $this->assertSame('No se encuentra', $missing->estado);
+
+        for ($i = 0; $i < 5; $i++) {
+            $service->import($path, 'La Casa del Palier');
+        }
+        $this->assertDatabaseCount('repuestos_snapshots', 5);
+    }
+
+    public function test_abort_on_error_rolls_back_everything_while_default_keeps_partial_commit(): void
+    {
+        DB::table('repuestos')->insert([
+            'proveedor' => 'La Casa del Palier', 'codigo_articulo' => '001-A', 'descripcion' => 'ORIGINAL',
+            'linea' => 'ORIGINAL', 'precio_lista' => 50.00, 'precio_costo' => 50.00, 'estado' => 'Disponible',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $path = $this->makeXlsx([
+            ['Codigo', 'Linea', 'Marca Vehiculo', 'Modelo Vehiculo', 'Marca Producto', 'Precio de Lista'],
+            ['001-A', 'CAMBIADA', 'AGRALE', '1600', 'NAKATA', 999.00],
+            ['002-B', 'OTRA', 'AGRALE', '1600', 'NAKATA', 200.00],
+        ]);
+
+        DB::statement("CREATE TRIGGER test_abort_update BEFORE UPDATE ON repuestos WHEN NEW.precio_costo > 500 BEGIN SELECT RAISE(ABORT, 'forced-update-error'); END");
+        $service = new LcpXlsxImportService();
+        $stats = $service->import($path, 'La Casa del Palier');
+        $this->assertCount(1, $stats['errors']);
+        $this->assertDatabaseHas('repuestos', ['codigo_articulo' => '002-B']);
+        $this->assertDatabaseCount('repuestos_snapshots', 1);
+
+        DB::statement('DROP TRIGGER test_abort_update');
+        $service->import($path, 'La Casa del Palier');
+        $snapshotsBefore = DB::table('repuestos_snapshots')->count();
+
+        DB::statement("CREATE TRIGGER test_abort_update BEFORE UPDATE ON repuestos WHEN NEW.precio_costo > 500 BEGIN SELECT RAISE(ABORT, 'forced-update-error'); END");
+        try {
+            $service->import($path, 'La Casa del Palier', false, true);
+            $this->fail('Se esperaba una excepcion con --abort-on-error.');
+        } catch (\Illuminate\Database\QueryException $e) {
+            $this->assertStringContainsString('forced-update-error', $e->getMessage());
+        }
+
+        $this->assertSame($snapshotsBefore, DB::table('repuestos_snapshots')->count());
+        $this->assertEquals(999.00, (float) DB::table('repuestos')->where('codigo_articulo', '001-A')->value('precio_costo'));
+        $this->assertSame('Disponible', DB::table('repuestos')->where('codigo_articulo', '001-A')->value('estado'));
+    }
+
+    public function test_dry_run_does_not_create_snapshot_or_change_estado(): void
+    {
+        DB::table('repuestos')->insert([
+            'proveedor' => 'La Casa del Palier', 'codigo_articulo' => '002-B', 'descripcion' => 'ORIGINAL',
+            'linea' => 'ORIGINAL', 'precio_lista' => 80.00, 'precio_costo' => 80.00, 'estado' => 'Disponible',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $path = $this->makeXlsx([
+            ['Codigo', 'Linea', 'Marca Vehiculo', 'Modelo Vehiculo', 'Marca Producto', 'Precio de Lista'],
+            ['001-A', 'NUEVA', 'AGRALE', '1600', 'NAKATA', 100.00],
+        ]);
+
+        (new LcpXlsxImportService())->import($path, 'La Casa del Palier', true);
+
+        $this->assertDatabaseCount('repuestos_snapshots', 0);
+        $this->assertSame('Disponible', DB::table('repuestos')->where('codigo_articulo', '002-B')->value('estado'));
+        $this->assertDatabaseCount('repuestos', 1);
+    }
+
     /**
      * @param array<int, array<int, mixed>> $rows
      */

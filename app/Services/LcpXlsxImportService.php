@@ -19,6 +19,11 @@ class LcpXlsxImportService
 
     public const EXCLUDED_HEADERS = ['#', 'Est.', 'Stock'];
 
+    public const ESTADO_DISPONIBLE = 'Disponible';
+    public const ESTADO_NO_DISPONIBLE = 'No se encuentra';
+    public const SNAPSHOT_RETENTION = 5;
+    private const STATUS_CHUNK = 400;
+
     /** @var SimpleXlsxReader */
     private $reader;
 
@@ -28,9 +33,9 @@ class LcpXlsxImportService
     }
 
     /**
-     * @return array{file:string,proveedor:string,rows_total:int,imported:int,created:int,updated:int,skipped:int,errors:array<int,string>}
+     * @return array{file:string,proveedor:string,rows_total:int,imported:int,created:int,updated:int,skipped:int,unavailable:int,snapshot_id:?int,errors:array<int,string>}
      */
-    public function import(string $path, ?string $proveedor = null, bool $dryRun = false): array
+    public function import(string $path, ?string $proveedor = null, bool $dryRun = false, bool $abortOnError = false): array
     {
         $resolvedPath = $this->resolvePath($path);
         $proveedorNombre = trim((string) ($proveedor ?: config('import.lcp.proveedor_nombre', 'La Casa del Palier')));
@@ -49,11 +54,17 @@ class LcpXlsxImportService
             'created' => 0,
             'updated' => 0,
             'skipped' => 0,
+            'unavailable' => 0,
+            'snapshot_id' => null,
             'errors' => array(),
         );
 
-        $run = function () use ($rows, $map, $proveedorNombre, $dryRun, &$stats): void {
+        $run = function () use ($rows, $map, $proveedorNombre, $dryRun, $abortOnError, &$stats): void {
             $now = now();
+            $seen = array();
+            if (!$dryRun) {
+                $stats['snapshot_id'] = $this->createSnapshot($proveedorNombre, $now);
+            }
             $index = 0;
             foreach ($rows as $row) {
                 $excelRow = $index + 2;
@@ -86,6 +97,7 @@ class LcpXlsxImportService
                                     'marca_producto' => $record['marca_producto'],
                                     'precio_lista' => $record['precio_lista'],
                                     'precio_costo' => $record['precio_costo'],
+                                    'estado' => self::ESTADO_DISPONIBLE,
                                     'updated_at' => $now,
                                 ));
                         }
@@ -104,17 +116,26 @@ class LcpXlsxImportService
                                 'precio_costo' => $record['precio_costo'],
                                 'rubro' => null,
                                 'ubicacion' => null,
+                                'estado' => self::ESTADO_DISPONIBLE,
                                 'created_at' => $now,
                                 'updated_at' => $now,
                             ));
                         }
                     }
 
+                    $seen[$record['codigo_articulo']] = true;
                     $stats['imported']++;
                 } catch (\Throwable $e) {
+                    if ($abortOnError) {
+                        throw $e;
+                    }
                     $stats['skipped']++;
                     $stats['errors'][] = 'Fila ' . $excelRow . ': ' . $e->getMessage();
                 }
+            }
+
+            if (!$dryRun) {
+                $stats['unavailable'] = $this->markAvailability($proveedorNombre, $seen);
             }
         };
 
@@ -122,9 +143,92 @@ class LcpXlsxImportService
             $run();
         } else {
             DB::transaction($run);
+            $this->pruneSnapshots(self::SNAPSHOT_RETENTION);
         }
 
         return $stats;
+    }
+
+    /**
+     * Copies the complete previous list inside the active transaction before any
+     * row is updated or inserted. No SQLite trigger is involved.
+     */
+    private function createSnapshot(string $proveedor, mixed $now): int
+    {
+        $snapshotId = (int) DB::table('repuestos_snapshots')->insertGetId(array(
+            'etiqueta' => $proveedor,
+            'items_count' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ));
+
+        DB::statement(
+            'INSERT INTO repuestos_snapshot_items '
+            . '(snapshot_id, proveedor, codigo_articulo, descripcion, precio_costo, rubro, ubicacion, '
+            . 'linea, marca_vehiculo, modelo_vehiculo, marca_producto, precio_lista, estado, created_at, updated_at) '
+            . 'SELECT ?, proveedor, codigo_articulo, descripcion, precio_costo, rubro, ubicacion, '
+            . 'linea, marca_vehiculo, modelo_vehiculo, marca_producto, precio_lista, estado, created_at, updated_at '
+            . 'FROM repuestos',
+            array($snapshotId)
+        );
+
+        $count = DB::table('repuestos_snapshot_items')->where('snapshot_id', $snapshotId)->count();
+        DB::table('repuestos_snapshots')->where('id', $snapshotId)->update(array('items_count' => $count));
+
+        return $snapshotId;
+    }
+
+    /**
+     * Marks codes absent from the new catalog as "No se encuentra" without
+     * deleting rows or altering their last prices; present codes become "Disponible".
+     *
+     * @param array<string, bool> $seen
+     */
+    private function markAvailability(string $proveedor, array $seen): int
+    {
+        DB::table('repuestos')
+            ->where('proveedor', $proveedor)
+            ->where(function ($query): void {
+                $query->whereNull('estado')->orWhere('estado', '<>', self::ESTADO_NO_DISPONIBLE);
+            })
+            ->update(array('estado' => self::ESTADO_NO_DISPONIBLE));
+
+        foreach (array_chunk(array_keys($seen), self::STATUS_CHUNK) as $chunk) {
+            DB::table('repuestos')
+                ->where('proveedor', $proveedor)
+                ->whereIn('codigo_articulo', $chunk)
+                ->where(function ($query): void {
+                    $query->whereNull('estado')->orWhere('estado', '<>', self::ESTADO_DISPONIBLE);
+                })
+                ->update(array('estado' => self::ESTADO_DISPONIBLE));
+        }
+
+        return (int) DB::table('repuestos')
+            ->where('proveedor', $proveedor)
+            ->where('estado', self::ESTADO_NO_DISPONIBLE)
+            ->count();
+    }
+
+    /**
+     * Keeps only the newest N snapshots; executed after the import transaction commits.
+     */
+    private function pruneSnapshots(int $keep): void
+    {
+        $oldIds = DB::table('repuestos_snapshots')
+            ->orderByDesc('id')
+            ->offset(max(0, $keep))
+            ->limit(1000)
+            ->pluck('id')
+            ->all();
+
+        if (count($oldIds) === 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($oldIds): void {
+            DB::table('repuestos_snapshot_items')->whereIn('snapshot_id', $oldIds)->delete();
+            DB::table('repuestos_snapshots')->whereIn('id', $oldIds)->delete();
+        });
     }
 
     /**
