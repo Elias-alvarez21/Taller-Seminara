@@ -382,6 +382,19 @@ table.msg-error td {
     max-width: 100%;
 }
 
+.admin-schedule select {
+    font-family: Arial, Helvetica, sans-serif;
+    font-size: 14px;
+    padding: 4px;
+    border: 1px solid #888888;
+    background-color: #ffffff;
+    color: #111111;
+}
+
+.state-missing {
+    color: #9a4b00;
+}
+
 table.admin-runs {
     border-collapse: collapse;
     margin-top: 8px;

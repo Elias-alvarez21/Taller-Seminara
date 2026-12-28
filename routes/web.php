@@ -15,4 +15,5 @@ Route::middleware('auth')->group(function () {
     Route::get('/admin', [AdminLcpController::class, 'index']);
     Route::post('/admin/lcp/download', [AdminLcpController::class, 'download'])->name('admin.lcp.download');
     Route::post('/admin/lcp/import', [AdminLcpController::class, 'import'])->name('admin.lcp.import');
+    Route::post('/admin/lcp/schedule', [AdminLcpController::class, 'saveSchedule'])->name('admin.lcp.schedule');
 });

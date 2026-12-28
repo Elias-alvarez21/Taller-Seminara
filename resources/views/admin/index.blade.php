@@ -40,6 +40,55 @@
 </div>
 
 <div class="admin-section">
+<h3>Actualización automática de precios</h3>
+<p class="admin-note">Opcional. Al activarla, el catálogo se descarga e importa a la fecha y hora indicadas (hora del servidor: {{ config('app.timezone') }}). Una vez completada con éxito, la programación se desactiva automáticamente.</p>
+@if ($schedule['enabled'])
+    <p class="admin-note">Fecha programada: <strong>{{ $schedule['date'] }} {{ $schedule['hour'] }}:{{ $schedule['minute'] }}</strong></p>
+@else
+    <p class="admin-note">Actualización automática desactivada.</p>
+@endif
+@if ($schedule['last_run'])
+    <p class="admin-note">Última ejecución automática: {{ $schedule['last_run'] }} ({{ $schedule['last_status'] }}).</p>
+@endif
+<form method="post" action="{{ route('admin.lcp.schedule') }}" class="admin-card admin-schedule">
+    @csrf
+    <p class="admin-card-title">Programar fecha de actualización</p>
+    <table class="form-table" cellpadding="4" cellspacing="0" border="0">
+        <tr>
+            <td class="label-cell"><label for="auto_update_enabled">Estado</label></td>
+            <td>
+                <select id="auto_update_enabled" name="auto_update_enabled">
+                    <option value="0" {{ (string) old('auto_update_enabled', $schedule['enabled'] ? '1' : '0') === '0' ? 'selected' : '' }}>Desactivada</option>
+                    <option value="1" {{ (string) old('auto_update_enabled', $schedule['enabled'] ? '1' : '0') === '1' ? 'selected' : '' }}>Activada</option>
+                </select>
+            </td>
+        </tr>
+        <tr>
+            <td class="label-cell"><label for="auto_update_date">Fecha (YYYY-MM-DD)</label></td>
+            <td><input type="text" id="auto_update_date" name="auto_update_date" value="{{ old('auto_update_date', $schedule['date']) }}" size="12" maxlength="10" class="input-text"></td>
+        </tr>
+        <tr>
+            <td class="label-cell"><label for="auto_update_hour">Hora y minuto</label></td>
+            <td>
+                <select id="auto_update_hour" name="auto_update_hour">
+                    @for ($h = 0; $h < 24; $h++)
+                        <option value="{{ $h }}" {{ (string) old('auto_update_hour', $schedule['hour']) === str_pad((string) $h, 2, '0', STR_PAD_LEFT) ? 'selected' : '' }}>{{ str_pad((string) $h, 2, '0', STR_PAD_LEFT) }}</option>
+                    @endfor
+                </select>
+                :
+                <select id="auto_update_minute" name="auto_update_minute">
+                    @for ($m = 0; $m < 60; $m++)
+                        <option value="{{ $m }}" {{ (string) old('auto_update_minute', $schedule['minute']) === str_pad((string) $m, 2, '0', STR_PAD_LEFT) ? 'selected' : '' }}>{{ str_pad((string) $m, 2, '0', STR_PAD_LEFT) }}</option>
+                    @endfor
+                </select>
+            </td>
+        </tr>
+    </table>
+    <p><input type="submit" value="Guardar programación" class="btn"></p>
+</form>
+</div>
+
+<div class="admin-section">
 <h3>Ejecuciones recientes</h3>
 @if ($runs->isEmpty())
     <p class="admin-empty">Todavía no hay ejecuciones registradas.</p>
@@ -48,7 +97,7 @@
     <tr><th>Operación</th><th>Estado</th><th>Inicio</th><th>Fin</th><th>Resultado / error</th></tr>
     @foreach ($runs as $run)
     <tr>
-        <td>{{ ['validate' => 'Validar descarga', 'download' => 'Descargar catálogo', 'import' => 'Importar XLSX'][$run->operation] ?? 'Operación' }}</td>
+        <td>{{ ['validate' => 'Validar descarga', 'download' => 'Descargar catálogo', 'import' => 'Importar XLSX', 'schedule' => 'Programar actualización', 'auto_update' => 'Actualización automática'][$run->operation] ?? 'Operación' }}</td>
         <td>{{ $run->status }}</td><td>{{ $run->started_at->format('Y-m-d H:i:s') }}</td>
         <td>{{ $run->finished_at?->format('Y-m-d H:i:s') ?? '—' }}</td>
         <td>{{ $run->error ?? ($run->summary['message'] ?? 'En curso') }}</td>
