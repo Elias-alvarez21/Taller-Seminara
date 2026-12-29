@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\View\View;
 
 class RepuestoController extends Controller
@@ -43,7 +44,10 @@ class RepuestoController extends Controller
             ->groupBy(function ($row) {
                 return $row->linea !== null && $row->linea !== '' ? $row->linea : 'Sin linea';
             });
-        $repuestos = array();
+        $repuestos = new LengthAwarePaginator(array(), 0, 25, max(1, (int) $request->query('page', 1)), array(
+            'path' => $request->url(),
+            'query' => $request->query(),
+        ));
 
         $showResults = $q !== '' || $producto !== '' || $applyPrefixFilter || $verTodo;
         if ($showResults) {
@@ -77,13 +81,20 @@ class RepuestoController extends Controller
                 $from = $useFtsJoin
                     ? 'FROM repuestos_fts INNER JOIN repuestos r ON r.id = repuestos_fts.rowid '
                     : 'FROM repuestos r ';
-                $repuestos = DB::select(
-                    'SELECT r.id, r.proveedor, r.codigo_articulo, r.descripcion, r.precio_costo, r.rubro, r.ubicacion, r.estado '
+                $fromSql = 'SELECT r.id, r.proveedor, r.codigo_articulo, r.descripcion, r.marca_vehiculo, r.modelo_vehiculo, r.precio_costo, r.rubro, r.ubicacion, r.estado '
                     . $from
-                    . 'WHERE ' . implode(' AND ', $where) . ' '
-                    . 'ORDER BY ' . ($useFtsJoin ? 'rank' : 'r.codigo_articulo') . ' LIMIT 100',
+                    . 'WHERE ' . implode(' AND ', $where);
+                $order = $useFtsJoin ? 'rank, r.codigo_articulo, r.id' : 'r.codigo_articulo, r.id';
+                $total = DB::selectOne('SELECT COUNT(*) AS aggregate FROM (' . $fromSql . ') AS catalog_results', $bindings)->aggregate;
+                $page = max(1, (int) $request->query('page', 1));
+                $rows = DB::select(
+                    $fromSql . ' ORDER BY ' . $order . ' LIMIT 25 OFFSET ' . (($page - 1) * 25),
                     $bindings
                 );
+                $repuestos = new LengthAwarePaginator($rows, (int) $total, 25, $page, array(
+                    'path' => $request->url(),
+                    'query' => $request->query(),
+                ));
             }
         }
 
@@ -153,7 +164,40 @@ class RepuestoController extends Controller
 
     private function buildSearchClause(string $q): array
     {
-        $codeClauses = $this->buildCodeClauses($q);
+        $hasComma = strpos($q, ',') !== false;
+        $segments = explode(',', $q, 2);
+        $codeInput = trim($segments[0]);
+        $textInput = $hasComma ? trim($segments[1]) : '';
+        $codeClauses = $this->buildCodeClauses($hasComma ? $codeInput : $q);
+        if ($hasComma && $codeClauses && $textInput !== '') {
+            $match = $this->buildFtsMatch($textInput);
+            if ($match !== '') {
+                $codeSql = array();
+                $codeBindings = array();
+                foreach ($codeClauses as $clause) {
+                    $codeSql[] = $clause['sql'];
+                    $codeBindings = array_merge($codeBindings, $clause['bindings']);
+                }
+                return array(
+                    'sql' => '((' . implode(' OR ', $codeSql) . ') AND r.id IN (SELECT rowid FROM repuestos_fts WHERE repuestos_fts MATCH ?))',
+                    'bindings' => array_merge($codeBindings, array($match)),
+                    'useFtsJoin' => false,
+                );
+            }
+        }
+        if ($hasComma && $codeClauses) {
+            $clauses = array();
+            $bindings = array();
+            foreach ($codeClauses as $clause) {
+                $clauses[] = $clause['sql'];
+                $bindings = array_merge($bindings, $clause['bindings']);
+            }
+            return array('sql' => '(' . implode(' OR ', $clauses) . ')', 'bindings' => $bindings, 'useFtsJoin' => false);
+        }
+        if ($hasComma && !$codeClauses) {
+            $q = $textInput;
+            $codeClauses = array();
+        }
         $isCodeQuery = count($codeClauses) > 0 && preg_match('/^[0-9][0-9\-]*$/', trim($q));
 
         // For code-like queries use LIKE clauses only (FTS tokenization/hyphen semantics are unreliable for codes).

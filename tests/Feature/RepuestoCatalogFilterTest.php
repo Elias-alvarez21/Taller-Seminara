@@ -81,6 +81,57 @@ class RepuestoCatalogFilterTest extends TestCase
         $response->assertSee('078-180942');
     }
 
+    public function test_comma_search_uses_numeric_segment_before_comma_and_supports_text_after_it(): void
+    {
+        $this->insertRepuesto(array('codigo_articulo' => '078-180942', 'descripcion' => 'PASTILLA DE FRENO'));
+        $this->insertRepuesto(array('codigo_articulo' => '078-180943', 'descripcion' => 'DISCO DE FRENO'));
+
+        foreach (array('0078,', '0078,,', '78') as $query) {
+            $response = $this->get('/?q=' . urlencode($query));
+            $response->assertStatus(200);
+            $response->assertSee('078-180942');
+            $response->assertSee('078-180943');
+        }
+
+        $response = $this->get('/?q=' . urlencode('0078, pastilla'));
+        $response->assertStatus(200);
+        $response->assertSee('078-180942');
+        $response->assertDontSee('078-180943');
+
+        $response = $this->get('/?q=pastilla');
+        $response->assertStatus(200);
+        $response->assertSee('078-180942');
+    }
+
+    public function test_results_are_paginated_in_stable_order_and_keep_query_string(): void
+    {
+        for ($i = 1; $i <= 30; $i++) {
+            $this->insertRepuesto(array(
+                'codigo_articulo' => '078-' . str_pad((string) $i, 5, '0', STR_PAD_LEFT),
+                'descripcion' => 'PAGINABLE',
+            ));
+        }
+
+        $firstPage = $this->get('/?q=PAGINABLE&ver_todo=1&linea_abierta=FRENOS');
+        $firstPage->assertStatus(200);
+        $firstPage->assertSee('Resultados: 1–25 de 30');
+        $firstPage->assertSee('078-00001');
+        $firstPage->assertSee('078-00025');
+        $firstPage->assertDontSee('078-00026');
+        $firstContent = $firstPage->getContent();
+        $this->assertLessThan(strpos($firstContent, '078-00025'), strpos($firstContent, '078-00001'));
+        $firstPage->assertSee('q=PAGINABLE', false);
+        $firstPage->assertSee('ver_todo=1', false);
+        $firstPage->assertSee('linea_abierta=FRENOS', false);
+
+        $secondPage = $this->get('/?q=PAGINABLE&ver_todo=1&linea_abierta=FRENOS&page=2');
+        $secondPage->assertStatus(200);
+        $secondPage->assertSee('Resultados: 26–30 de 30');
+        $secondPage->assertSee('078-00026');
+        $secondPage->assertSee('078-00030');
+        $secondPage->assertDontSee('078-00025');
+    }
+
     public function test_search_finds_code_with_full_code(): void
     {
         $this->insertRepuesto(array('codigo_articulo' => '078-180942', 'descripcion' => 'JUNTA'));

@@ -226,6 +226,70 @@ p.result-count {
     color: #333333;
 }
 
+.catalog-pagination {
+    margin-top: 10px;
+}
+
+.catalog-pagination nav > div:first-child {
+    display: none;
+}
+
+.catalog-pagination nav > div:nth-child(2) {
+    display: block;
+}
+
+.catalog-pagination nav > div:nth-child(2) > div:first-child {
+    display: none;
+}
+
+.catalog-pagination nav > div:nth-child(2) > div:last-child {
+    display: block;
+}
+
+.catalog-pagination nav > div:nth-child(2) > div:last-child > span {
+    display: inline-block;
+    vertical-align: middle;
+}
+
+.catalog-pagination nav a,
+.catalog-pagination nav [aria-current="page"] > span,
+.catalog-pagination nav [aria-disabled="true"] > span {
+    display: inline-block;
+    box-sizing: border-box;
+    min-width: 28px;
+    padding: 4px 7px;
+    border: 1px solid #b7c9d9;
+    background-color: #ffffff;
+    color: #1f4e79;
+    font-size: 13px;
+    line-height: 16px;
+    text-align: center;
+    text-decoration: none;
+    vertical-align: middle;
+}
+
+.catalog-pagination nav [aria-current="page"] > span {
+    background-color: #dbe8f5;
+    color: #163a59;
+    font-weight: bold;
+}
+
+.catalog-pagination nav [aria-disabled="true"] > span {
+    background-color: #f2f2f2;
+    color: #888888;
+}
+
+.catalog-pagination nav a:focus {
+    outline: 2px solid #1f4e79;
+    outline-offset: 1px;
+}
+
+.catalog-pagination nav svg {
+    display: block;
+    width: 14px;
+    height: 14px;
+}
+
 @media screen and (max-width: 700px) {
     .catalog-heading,
     .catalog-heading h2,

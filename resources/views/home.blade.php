@@ -102,11 +102,13 @@
     @if(count($proveedores) > 0)
         <p class="result-provider">Proveedor: {{ implode(', ', $proveedores) }}</p>
     @endif
-    <p class="result-count">Resultados: {{ count($repuestos) }} (maximo 100)</p>
+    <p class="result-count">Resultados: {{ $repuestos->firstItem() ?? 0 }}–{{ $repuestos->lastItem() ?? 0 }} de {{ $repuestos->total() }}</p>
     <table class="results" width="100%" cellpadding="4" cellspacing="0" border="1">
         <tr class="results-head">
             <th>Codigo</th>
             <th>Descripcion</th>
+            <th>Marca</th>
+            <th>Modelo</th>
             <th>Precio</th>
             <th>Estado</th>
         </tr>
@@ -120,11 +122,16 @@
         <tr class="{{ $loop->odd ? 'row-odd' : 'row-even' }}">
             <td>{{ trim((string) $r->codigo_articulo) !== '' ? $r->codigo_articulo : 'No se encuentra' }}</td>
             <td>{{ $sinDescripcion ? 'No se encuentra' : $r->descripcion }}</td>
+            <td>{{ trim((string) ($r->marca_vehiculo ?? '')) !== '' ? $r->marca_vehiculo : 'No se encuentra' }}</td>
+            <td>{{ trim((string) ($r->modelo_vehiculo ?? '')) !== '' ? $r->modelo_vehiculo : 'No se encuentra' }}</td>
             <td class="num">{{ $precioTexto }}</td>
             <td class="{{ $noDisponible ? 'state-missing' : '' }}">{{ $noDisponible ? 'No se encuentra' : 'Disponible' }}</td>
         </tr>
         @endforeach
     </table>
+    @if($repuestos->hasPages())
+        <div class="catalog-pagination">{{ $repuestos->links() }}</div>
+    @endif
 @endif
 </td>
 </tr>
@@ -152,7 +159,10 @@
             return;
         }
         main.innerHTML = newMain.innerHTML;
-        menu.innerHTML = newMenu.innerHTML;
+        var nextUrl = new URL(url, window.location.href);
+        if (!nextUrl.searchParams.has('page')) {
+            menu.innerHTML = newMenu.innerHTML;
+        }
         if (push) {
             history.pushState({catalogAjax: true}, '', url);
         }
@@ -186,7 +196,7 @@
     }
 
     function bind() {
-        var links = document.querySelectorAll('.product-menu a, .catalog-switch a');
+        var links = document.querySelectorAll('.product-menu a, .catalog-switch a, .catalog-pagination a');
         for (var i = 0; i < links.length; i++) {
             if (links[i].getAttribute('data-ajax-bound') === '1') continue;
             links[i].setAttribute('data-ajax-bound', '1');
